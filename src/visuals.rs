@@ -6,7 +6,12 @@ use crate::{
     clock::LocalTime,
     config::{Action, KeyConfig, SideWidget, parse_color},
     media::NowPlaying,
-    plugins::{countdown, system::Stats},
+    plugins::{
+        claude_status::View as ClaudeView,
+        claude_usage::{Totals, short},
+        countdown,
+        system::Stats,
+    },
     render::{Dial, KeyVisual, TextLine},
 };
 
@@ -99,6 +104,9 @@ pub struct SideState<'a> {
     pub mic_muted: Option<bool>,
     pub record_active: bool,
     pub record_paused: bool,
+    /// Tokens Claude Code d'aujourd'hui (`None` = pas encore lus).
+    pub claude_today: Option<Totals>,
+    pub claude_status: ClaudeView,
 }
 
 /// Libellé d'un contenu de l'écran latéral (éditeur).
@@ -111,6 +119,8 @@ pub fn side_label(widget: SideWidget) -> &'static str {
         SideWidget::System => "Charge du PC (CPU, RAM)",
         SideWidget::ObsStatus => "État OBS (REC, LIVE)",
         SideWidget::Mic => "Micro Windows (coupé ?)",
+        SideWidget::ClaudeTokens => "Tokens Claude (aujourd'hui)",
+        SideWidget::ClaudeStatus => "Statut de Claude",
         SideWidget::Scene => "Scène OBS active",
         SideWidget::None => "Vide",
     }
@@ -156,6 +166,8 @@ pub fn side_visual(widget: SideWidget, s: &SideState) -> KeyVisual {
         },
         SideWidget::System => return system_visual(s.system, [10, 14, 26]),
         SideWidget::Mic => return mic_visual(s.mic_muted, None),
+        SideWidget::ClaudeTokens => return claude_tokens_visual(s.claude_today, "aujourd'hui", BG),
+        SideWidget::ClaudeStatus => return claude_status_visual(s.claude_status),
         SideWidget::ObsStatus => {
             if !s.obs_connected {
                 v.icon = Some("obs/scene.svg".into());
@@ -249,4 +261,48 @@ pub fn counter_visual(idle: KeyVisual, name: &str, value: i64) -> KeyVisual {
         lines: vec![TextLine::new(value.to_string(), size, [255, 255, 255], 1), TextLine::new(label, 10, [200, 212, 240], 1)],
         ..KeyVisual::blank()
     }
+}
+
+/// Orange de Claude (pour les touches « Claude »).
+pub const CLAUDE_ORANGE: [u8; 3] = [217, 119, 87];
+
+/// Tokens Claude : total en grand, période en dessous.
+pub fn claude_tokens_visual(totals: Option<Totals>, period: &str, bg: [u8; 3]) -> KeyVisual {
+    const GREY: [u8; 3] = [150, 165, 195];
+    let big = match totals {
+        Some(t) => short(t.total()),
+        None => "…".to_string(),
+    };
+    let size = if big.chars().count() > 5 { 18 } else { 21 };
+    KeyVisual {
+        bg,
+        lines: vec![
+            TextLine::new("CLAUDE", 10, CLAUDE_ORANGE, 1),
+            TextLine::new(big, size, [255, 255, 255], 1),
+            TextLine::new(period, 9, GREY, 1),
+        ],
+        ..KeyVisual::blank()
+    }
+}
+
+/// Statut de Claude : orange quand il t'attend, vert quand il a fini.
+pub fn claude_status_visual(view: ClaudeView) -> KeyVisual {
+    const WHITE: [u8; 3] = [255, 255, 255];
+    const GREY: [u8; 3] = [150, 165, 195];
+    let (bg, lines) = match view {
+        ClaudeView::Idle => ([10, 14, 26], vec![TextLine::new("Claude", 12, CLAUDE_ORANGE, 1), TextLine::new("en pause", 10, GREY, 1)]),
+        ClaudeView::Working => (
+            [20, 26, 48],
+            vec![TextLine::new("Claude", 11, CLAUDE_ORANGE, 1), TextLine::new("travaille…", 14, WHITE, 1)],
+        ),
+        ClaudeView::Waiting(n) => {
+            let mut l = vec![TextLine::new("Claude", 11, [255, 236, 228], 1), TextLine::new("T'ATTEND", 16, WHITE, 1)];
+            if n > 1 {
+                l.push(TextLine::new(format!("{n} conversations"), 9, [255, 236, 228], 1));
+            }
+            (CLAUDE_ORANGE, l)
+        }
+        ClaudeView::Done => ([22, 84, 52], vec![TextLine::new("Claude", 11, [200, 240, 215], 1), TextLine::new("TERMINÉ", 15, WHITE, 1)]),
+    };
+    KeyVisual { bg, lines, ..KeyVisual::blank() }
 }

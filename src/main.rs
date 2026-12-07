@@ -16,12 +16,21 @@ use soomfon_deck::{
 use tokio::time::{MissedTickBehavior, interval};
 
 fn main() {
+    // `soomfon-deck.exe --claude-status working|waiting|done|end` : appelé par les hooks de
+    // Claude Code. Note l'état et s'arrête aussitôt (pas de journal : c'est appelé très souvent).
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(state) = args.iter().position(|a| a == "--claude-status").and_then(|i| args.get(i + 1)) {
+        let mut input = String::new();
+        let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut input);
+        soomfon_deck::plugins::claude_status::record(&config::app_dir(), state, &input);
+        return;
+    }
+
     logger::init(&config::app_dir().join("soomfon-deck.log"));
     // Les plantages internes vont dans le journal (la tâche concernée est relancée).
     std::panic::set_hook(Box::new(|info| log::error!("Plantage interne : {info}")));
 
     // `soomfon-deck.exe --media play_pause|next|previous|…` : exécute une commande musique et quitte.
-    let args: Vec<String> = std::env::args().collect();
     if let Some(id) = args.iter().position(|a| a == "--media").and_then(|i| args.get(i + 1)) {
         match soomfon_deck::media::MediaKey::ALL.into_iter().find(|k| k.id() == id) {
             Some(key) => soomfon_deck::media::run(key),

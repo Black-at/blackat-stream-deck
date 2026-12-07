@@ -235,6 +235,9 @@ export component MainWindow inherits Window {
     in property <[string]> counter-steps;
     in-out property <int> counter-step-index;
     in property <string> counter-hint;
+    in property <[string]> claude-scopes;
+    in-out property <int> claude-scope-index;
+    callback claude-scope-chosen(int);
     in-out property <string> big-file;
     in-out property <bool> big-side;
     callback big-typed(string);
@@ -777,6 +780,25 @@ export component MainWindow inherits Window {
                             }
                             if root.param-kind == "mic": Label {
                                 text: "Coupe ou rétablit le micro par défaut de Windows : Discord, OBS et les jeux l'entendent coupé en même temps. La touche passe au rouge quand il est coupé, même si tu le coupes depuis Windows ou ton casque.";
+                                font-size: 11px;
+                                wrap: word-wrap;
+                            }
+                            if root.param-kind == "claudetokens": VerticalLayout {
+                                spacing: 6px;
+                                Label { text: "Période"; }
+                                ComboBox {
+                                    model: root.claude-scopes;
+                                    current-index <=> root.claude-scope-index;
+                                    selected => { root.claude-scope-chosen(self.current-index); }
+                                }
+                                Label {
+                                    text: "Tokens utilisés par Claude Code (entrée, sortie et cache), lus dans ses fichiers sur ce PC toutes les 30 s. Rien n'est envoyé sur Internet. Ce n'est pas la limite de ton abonnement : celle-là n'est pas enregistrée sur le PC.";
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
+                            }
+                            if root.param-kind == "claudestatus": Label {
+                                text: "Montre si Claude Code travaille, t'attend (question, demande d'accord : la touche passe à l'orange) ou a fini (vert). Claude Code prévient le Stream Deck grâce à des « hooks » réglés dans ~/.claude/settings.json.";
                                 font-size: 11px;
                                 wrap: word-wrap;
                             }

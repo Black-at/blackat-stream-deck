@@ -63,11 +63,15 @@ pub enum SideWidget {
     ObsStatus,
     /// Micro de Windows : coupé ou actif.
     Mic,
+    /// Tokens utilisés par Claude Code aujourd'hui.
+    ClaudeTokens,
+    /// Claude Code travaille, t'attend ou a fini.
+    ClaudeStatus,
 }
 
 impl SideWidget {
     /// Ordre proposé dans l'éditeur.
-    pub const ALL: [SideWidget; 9] = [
+    pub const ALL: [SideWidget; 11] = [
         SideWidget::Music,
         SideWidget::Clock,
         SideWidget::Logo,
@@ -76,6 +80,8 @@ impl SideWidget {
         SideWidget::ObsStatus,
         SideWidget::System,
         SideWidget::Mic,
+        SideWidget::ClaudeStatus,
+        SideWidget::ClaudeTokens,
         SideWidget::None,
     ];
 
@@ -90,6 +96,8 @@ impl SideWidget {
             SideWidget::System => "system",
             SideWidget::ObsStatus => "obs_status",
             SideWidget::Mic => "mic",
+            SideWidget::ClaudeTokens => "claude_tokens",
+            SideWidget::ClaudeStatus => "claude_status",
         }
     }
 }
@@ -190,6 +198,13 @@ pub enum Action {
     MicMute,
     /// Affiche la charge du PC (processeur et mémoire).
     SystemInfo,
+    /// Tokens utilisés par Claude Code (aujourd'hui, ou dans la conversation en cours).
+    ClaudeTokens {
+        #[serde(default)]
+        scope: ClaudeScope,
+    },
+    /// Claude Code travaille, t'attend ou a fini (prévenu par les hooks de Claude Code).
+    ClaudeStatus,
     /// Grande image (ou GIF animé) sur tout le boîtier ; n'importe quel appui la retire.
     BigImage {
         file: String,
@@ -233,6 +248,42 @@ impl Action {
                 | Action::StreamTimer
                 | Action::ObsScenesFolder
         )
+    }
+}
+
+/// Période comptée par le plugin « Tokens Claude ».
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ClaudeScope {
+    #[default]
+    Today,
+    Session,
+}
+
+impl ClaudeScope {
+    pub const ALL: [ClaudeScope; 2] = [ClaudeScope::Today, ClaudeScope::Session];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            ClaudeScope::Today => "today",
+            ClaudeScope::Session => "session",
+        }
+    }
+
+    /// Libellé dans l'éditeur.
+    pub fn label(self) -> &'static str {
+        match self {
+            ClaudeScope::Today => "Aujourd'hui",
+            ClaudeScope::Session => "Conversation en cours",
+        }
+    }
+
+    /// Libellé court sur la touche.
+    pub fn short(self) -> &'static str {
+        match self {
+            ClaudeScope::Today => "aujourd'hui",
+            ClaudeScope::Session => "conversation",
+        }
     }
 }
 
@@ -455,6 +506,8 @@ fn action_inline(a: &Action) -> String {
         Action::Counter { name, step } => format!("{{ type = \"counter\", name = {}, step = {step} }}", q(name)),
         Action::MicMute => t("mic_mute"),
         Action::SystemInfo => t("system_info"),
+        Action::ClaudeTokens { scope } => format!("{{ type = \"claude_tokens\", scope = \"{}\" }}", scope.id()),
+        Action::ClaudeStatus => t("claude_status"),
         Action::BigImage { file, side: false } => format!("{{ type = \"big_image\", file = {} }}", q(file)),
         Action::BigImage { file, side: true } => format!("{{ type = \"big_image\", file = {}, side = true }}", q(file)),
         Action::Hotkey { keys } => format!("{{ type = \"hotkey\", keys = {} }}", q(keys)),
@@ -479,7 +532,7 @@ pub fn to_toml(cfg: &Config) -> String {
     // Avant les sections [obs] / [streamerbot] : c'est une valeur de premier niveau.
     let side: Vec<String> = cfg.side.iter().map(|w| q(w.id())).collect();
     out.push_str(&format!(
-        "side = [{}]    # écran de droite, de haut en bas : music, clock, logo, stream_timer, scene, obs_status, system, mic, none\n",
+        "side = [{}]    # écran de droite, de haut en bas : music, clock, logo, stream_timer, scene, obs_status, system, mic, claude_status, claude_tokens, none\n",
         side.join(", ")
     ));
     if cfg.obs != ObsConfig::default() {
@@ -660,6 +713,7 @@ mod tests {
             Action::Text { text: "!discord".into(), enter: false },
             Action::Counter { name: "Morts".into(), step: -1 },
             Action::MicMute,
+            Action::ClaudeTokens { scope: ClaudeScope::Session },
             Action::BigImage { file: r"C:\Images\fond.gif".into(), side: true },
         ];
         // Positions libres du dossier (3, 4, 5 sont prises ci-dessus, 14 = Retour).

@@ -4,6 +4,8 @@
 //! n'est ni appuyé ni affiché.
 
 pub mod big_image;
+pub mod claude_status;
+pub mod claude_usage;
 pub mod counter;
 pub mod countdown;
 pub mod hotkey;

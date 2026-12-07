@@ -24,6 +24,8 @@ use crate::{
     obs::{ObsCommand, ObsUpdate, Snapshot, WatchList},
     plugins::{
         big_image::{self, Loaded},
+        claude_status,
+        claude_usage::ClaudeUsage,
         counter::Counters,
         countdown::{self, Countdowns},
         hotkey, launch,
@@ -35,8 +37,8 @@ use crate::{
     streamerbot::SbCommand,
     render::{KeyImage, KeyVisual, Renderer},
     visuals::{
-        ACTIVE_RED, PAUSED_AMBER, SideState, back_visual, base_visual, counter_visual, countdown_visual, mic_visual,
-        side_visual, system_visual,
+        ACTIVE_RED, PAUSED_AMBER, SideState, back_visual, base_visual, claude_status_visual, claude_tokens_visual,
+        counter_visual, countdown_visual, mic_visual, side_visual, system_visual,
     },
 };
 
@@ -109,6 +111,10 @@ pub struct App {
     mic: Mic,
     /// Charge du PC, mesurée chaque seconde seulement quand elle est affichée.
     system: Sampler,
+    /// Tokens de Claude Code (lus dans ses fichiers, seulement quand c'est affiché).
+    claude_usage: ClaudeUsage,
+    /// Statut de Claude Code (écrit par ses hooks).
+    claude_status: claude_status::Watcher,
     /// Pour recevoir le résultat des chargements faits dans un autre fil.
     events: UnboundedSender<AppEvent>,
     /// Grande image affichée (elle remplace l'affichage normal des cases qu'elle couvre).
@@ -146,6 +152,8 @@ impl App {
             counters: Counters::load(&crate::config::app_dir()),
             mic: Mic::default(),
             system: Sampler::default(),
+            claude_usage: ClaudeUsage::default(),
+            claude_status: claude_status::Watcher::new(&crate::config::app_dir()),
             events,
             overlay: None,
             overlay_loading: None,
@@ -198,6 +206,8 @@ impl App {
             || self.countdowns.active()
             || self.shows_system()
             || self.shows_mic()
+            || self.shows_claude_usage()
+            || self.shows_claude_status()
             || (self.obs.stream_active
                 && (side(SideWidget::StreamTimer)
                     || self.current_keys().iter().any(|k| matches!(k.action, Action::StreamTimer))))
@@ -230,6 +240,9 @@ impl App {
         if self.shows_system() {
             self.system.sample();
         }
+        if self.shows_claude_status() {
+            self.claude_status.refresh();
+        }
         self.redraw();
     }
 
@@ -237,6 +250,18 @@ impl App {
     fn shows_system(&self) -> bool {
         self.cfg.side.contains(&SideWidget::System)
             || self.current_keys().iter().any(|k| matches!(k.action, Action::SystemInfo))
+    }
+
+    /// Les tokens de Claude sont-ils affichés ?
+    fn shows_claude_usage(&self) -> bool {
+        self.cfg.side.contains(&SideWidget::ClaudeTokens)
+            || self.current_keys().iter().any(|k| matches!(k.action, Action::ClaudeTokens { .. }))
+    }
+
+    /// Le statut de Claude est-il affiché ?
+    fn shows_claude_status(&self) -> bool {
+        self.cfg.side.contains(&SideWidget::ClaudeStatus)
+            || self.current_keys().iter().any(|k| matches!(k.action, Action::ClaudeStatus))
     }
 
     /// L'état du micro Windows est-il affiché ?
@@ -247,6 +272,10 @@ impl App {
     /// Démarre / met en pause les mesures selon ce qui est affiché (après un changement de page ou de config).
     fn update_watchers(&mut self) {
         self.mic.set_wanted(self.shows_mic());
+        self.claude_usage.set_wanted(self.shows_claude_usage());
+        if self.shows_claude_status() {
+            self.claude_status.refresh();
+        }
         if !self.shows_system() {
             self.system.reset();
         } else if self.system.current().is_none() {
@@ -311,6 +340,8 @@ impl App {
             Action::MicMute => self.mic.toggle(),
             Action::SystemInfo => {}
             Action::BigImage { file, side } => self.show_big_image(&file, side),
+            // Affichage seul.
+            Action::ClaudeTokens { .. } | Action::ClaudeStatus => {}
         }
     }
 
@@ -537,6 +568,8 @@ impl App {
             mic_muted: self.mic.muted(),
             record_active: o.record_active,
             record_paused: o.record_paused,
+            claude_today: self.claude_usage.current().map(|s| s.today),
+            claude_status: self.claude_status.view(),
         };
         side_visual(widget, &state)
     }
@@ -582,6 +615,15 @@ impl App {
             Action::Counter { name, .. } => return counter_visual(v, name, self.counters.get(name)),
             Action::MicMute => return mic_visual(self.mic.muted(), Some(v)),
             Action::SystemInfo => return system_visual(self.system.current(), v.bg),
+            Action::ClaudeTokens { scope } => {
+                let snap = self.claude_usage.current();
+                let totals = match scope {
+                    crate::config::ClaudeScope::Today => snap.map(|s| s.today),
+                    crate::config::ClaudeScope::Session => snap.map(|s| s.session),
+                };
+                return claude_tokens_visual(totals, scope.short(), v.bg);
+            }
+            Action::ClaudeStatus => return claude_status_visual(self.claude_status.view()),
             Action::Countdown { seconds } => {
                 let view = match self.page_index() {
                     Some(page) => self.countdowns.view((page, key.pos), Instant::now()),

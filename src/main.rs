@@ -63,7 +63,7 @@ async fn run() -> Result<(), String> {
     let obs_tx = obs::spawn(cfg.obs.clone(), events_tx.clone());
     let sb_tx = streamerbot::spawn(cfg.streamerbot.clone(), events_tx.clone());
 
-    let mut app = App::new(cfg, icons_dir, obs_tx, sb_tx);
+    let mut app = App::new(cfg, icons_dir, obs_tx, sb_tx, events_tx.clone());
     let music_tx = events_tx.clone();
     media::watch_now_playing(app.music_flag(), move |now| {
         let _ = music_tx.send(AppEvent::Music(now));
@@ -78,6 +78,7 @@ async fn run() -> Result<(), String> {
 
     // Le chrono n'existe que lorsqu'il est utile (live actif + touche chrono à l'écran).
     let mut ticker: Option<tokio::time::Interval> = None;
+    let mut period: Option<Duration> = None;
 
     loop {
         tokio::select! {
@@ -94,14 +95,15 @@ async fn run() -> Result<(), String> {
             } => app.tick(),
         }
 
-        match (app.needs_tick(), ticker.is_some()) {
-            (true, false) => {
-                let mut t = interval(Duration::from_secs(1));
+        // Rythme du battement : aucun (on dort), 1 s (chrono, horloge…) ou 0,5 s (GIF de grande image).
+        let wanted = app.tick_period();
+        if wanted != period {
+            period = wanted;
+            ticker = wanted.map(|d| {
+                let mut t = interval(d);
                 t.set_missed_tick_behavior(MissedTickBehavior::Skip);
-                ticker = Some(t);
-            }
-            (false, true) => ticker = None,
-            _ => {}
+                t
+            });
         }
     }
 

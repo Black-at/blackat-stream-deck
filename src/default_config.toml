@@ -58,4 +58,5 @@ keys = [
 #   { type = "launch", target = "https://twitch.tv" }   (programme, fichier, dossier ou site)
 #   { type = "sound", file = "C:\\Sons\\bruh.mp3", volume = 80 }   (soundboard, 0 à 100)
 #   { type = "countdown", seconds = 300 }          (compte à rebours, nouvel appui = annuler)
+#   { type = "big_image", file = "C:\\Images\\fond.png", side = false }   (grande image ou GIF sur tout le boîtier)
 #   { type = "none" }                              (touche décorative)

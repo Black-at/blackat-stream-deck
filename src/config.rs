@@ -190,6 +190,13 @@ pub enum Action {
     MicMute,
     /// Affiche la charge du PC (processeur et mémoire).
     SystemInfo,
+    /// Grande image (ou GIF animé) sur tout le boîtier ; n'importe quel appui la retire.
+    BigImage {
+        file: String,
+        /// L'écran de droite fait partie de l'image.
+        #[serde(default)]
+        side: bool,
+    },
     /// Raccourci clavier ou petite macro : `ctrl+shift+m`, ou `ctrl+c, ctrl+v` (voir plugins/hotkey.rs).
     Hotkey { keys: String },
     /// Ouvre un programme, un fichier, un dossier ou un site web.
@@ -448,6 +455,8 @@ fn action_inline(a: &Action) -> String {
         Action::Counter { name, step } => format!("{{ type = \"counter\", name = {}, step = {step} }}", q(name)),
         Action::MicMute => t("mic_mute"),
         Action::SystemInfo => t("system_info"),
+        Action::BigImage { file, side: false } => format!("{{ type = \"big_image\", file = {} }}", q(file)),
+        Action::BigImage { file, side: true } => format!("{{ type = \"big_image\", file = {}, side = true }}", q(file)),
         Action::Hotkey { keys } => format!("{{ type = \"hotkey\", keys = {} }}", q(keys)),
         Action::Launch { target, args } if args.is_empty() => format!("{{ type = \"launch\", target = {} }}", q(target)),
         Action::Launch { target, args } => {
@@ -651,6 +660,7 @@ mod tests {
             Action::Text { text: "!discord".into(), enter: false },
             Action::Counter { name: "Morts".into(), step: -1 },
             Action::MicMute,
+            Action::BigImage { file: r"C:\Images\fond.gif".into(), side: true },
         ];
         // Positions libres du dossier (3, 4, 5 sont prises ci-dessus, 14 = Retour).
         let free = [0, 1, 2, 6, 7, 8, 9, 10, 11, 12, 13];

@@ -24,7 +24,7 @@ use soomfon_deck::{
     layout::{BACK_POS, KEYS, SIDE},
     render::{KeyVisual, PreviewImage, Renderer, list_icons},
     media::NowPlaying,
-    plugins::{counter, countdown, hotkey, launch, sound, system::Stats},
+    plugins::{big_image, counter, countdown, hotkey, launch, sound, system::Stats},
     visuals::{
         DEFAULT_BG, SCENE_BG, SWATCHES, SideState, back_visual, base_visual, counter_visual, countdown_visual, mic_visual,
         side_label, side_visual, system_visual,
@@ -63,11 +63,21 @@ enum Kind {
     Counter,
     MicMute,
     SystemInfo,
+    BigImage,
     Decor,
 }
 
 /// Catégories du panneau « Choisir une action ».
-const CATS: [&str; 7] = ["OBS", "Live & temps", "Musique & son", "Clavier & applis", "Compteurs & infos", "Streamer.bot", "Navigation"];
+const CATS: [&str; 8] = [
+    "OBS",
+    "Live & temps",
+    "Musique & son",
+    "Clavier & applis",
+    "Compteurs & infos",
+    "Streamer.bot",
+    "Personnalisation",
+    "Navigation",
+];
 
 /// Un plugin du panneau : type, nom, description courte, catégorie (index dans CATS).
 struct Plugin {
@@ -81,7 +91,7 @@ const fn plugin(kind: Kind, name: &'static str, desc: &'static str, cat: usize) 
     Plugin { kind, name, desc, cat }
 }
 
-const PLUGINS: [Plugin; 22] = [
+const PLUGINS: [Plugin; 23] = [
     plugin(Kind::Scene, "Changer de scène", "Passe en direct sur la scène choisie", 0),
     plugin(Kind::Record, "Enregistrer", "Démarre / arrête l'enregistrement", 0),
     plugin(Kind::RecordPause, "Pause REC", "Met en pause / reprend l'enregistrement", 0),
@@ -102,8 +112,9 @@ const PLUGINS: [Plugin; 22] = [
     plugin(Kind::Counter, "Compteur", "+1, −1 ou zéro ; lisible dans OBS", 4),
     plugin(Kind::SystemInfo, "Infos PC", "Charge du processeur et de la mémoire", 4),
     plugin(Kind::Streamerbot, "Action Streamer.bot", "Clip, marqueur, message dans le chat…", 5),
-    plugin(Kind::Folder, "Ouvrir un dossier", "Range d'autres touches dans un dossier", 6),
-    plugin(Kind::Decor, "Décoration", "Image ou texte, sans action", 6),
+    plugin(Kind::BigImage, "Grande image", "Une image ou un GIF sur tout le boîtier", 6),
+    plugin(Kind::Folder, "Ouvrir un dossier", "Range d'autres touches dans un dossier", 7),
+    plugin(Kind::Decor, "Décoration", "Image ou texte, sans action", 7),
 ];
 
 fn plugin_of(kind: Kind) -> Option<&'static Plugin> {
@@ -134,6 +145,7 @@ fn sample_action(kind: Kind) -> Action {
         Kind::Counter => Action::Counter { name: "Morts".into(), step: 1 },
         Kind::MicMute => Action::MicMute,
         Kind::SystemInfo => Action::SystemInfo,
+        Kind::BigImage => Action::BigImage { file: String::new(), side: false },
         Kind::Decor | Kind::Empty => Action::None,
     }
 }
@@ -172,6 +184,7 @@ fn kind_of(a: &Action) -> Kind {
         Action::Counter { .. } => Kind::Counter,
         Action::MicMute => Kind::MicMute,
         Action::SystemInfo => Kind::SystemInfo,
+        Action::BigImage { .. } => Kind::BigImage,
         Action::Hotkey { .. } => Kind::Hotkey,
         Action::Launch { .. } => Kind::Launch,
         Action::Sound { .. } => Kind::Sound,
@@ -193,6 +206,7 @@ fn param_kind(k: Kind) -> &'static str {
         Kind::Counter => "counter",
         Kind::MicMute => "mic",
         Kind::SystemInfo => "system",
+        Kind::BigImage => "bigimage",
         Kind::Hotkey => "hotkey",
         Kind::Launch => "launch",
         Kind::Sound => "sound",
@@ -221,6 +235,9 @@ fn default_icon(a: &Action) -> Option<String> {
         Action::Counter { .. } => "misc/counter.svg",
         Action::MicMute => "obs/mic.svg",
         Action::SystemInfo => "misc/cpu.svg",
+        // L'image choisie sert d'icône : la touche en montre un aperçu.
+        Action::BigImage { file, .. } if !file.trim().is_empty() => return Some(file.trim().to_string()),
+        Action::BigImage { .. } => "misc/image.svg",
         Action::Hotkey { .. } => "misc/keyboard.svg",
         Action::Launch { .. } => "misc/launch.svg",
         Action::Sound { .. } => "misc/soundboard.svg",
@@ -252,6 +269,8 @@ fn default_label(a: &Action) -> Option<String> {
         Action::Counter { name, .. } => name.trim().to_string(),
         Action::MicMute => "Micro".into(),
         Action::SystemInfo => return None,
+        Action::BigImage { file, .. } if file.trim().is_empty() => "Image".into(),
+        Action::BigImage { .. } => return None,
         Action::Hotkey { keys } => {
             let pretty = hotkey::pretty(keys);
             if pretty.is_empty() || pretty.chars().count() > 14 { "Raccourci".into() } else { pretty }
@@ -593,6 +612,14 @@ fn refresh_panel(ui: &MainWindow, st: &mut State) {
         None => "Donne un nom au compteur (ex. Morts, Victoires).".to_string(),
     };
     ui.set_counter_hint(hint.into());
+
+    // Grande image.
+    let (big_file, big_side) = match key.as_ref().map(|k| &k.action) {
+        Some(Action::BigImage { file, side }) => (file.clone(), *side),
+        _ => (String::new(), false),
+    };
+    ui.set_big_file(big_file.as_str().into());
+    ui.set_big_side(big_side);
 
     let media_labels: Vec<String> = MediaKey::ALL.iter().map(|k| k.label().to_string()).collect();
     ui.set_mediakey_options(string_model(&media_labels));
@@ -1166,6 +1193,7 @@ fn install_callbacks(ui: &MainWindow, ctx: &Ctx) {
                     | Kind::Counter
                     | Kind::MicMute
                     | Kind::SystemInfo
+                    | Kind::BigImage
                     | Kind::Decor
                     | Kind::Empty => sample_action(kind),
                 };
@@ -1379,6 +1407,35 @@ fn install_callbacks(ui: &MainWindow, ctx: &Ctx) {
         let path = file.to_string_lossy().into_owned();
         update_param(&c, |st| match st.key()?.action.clone() {
             Action::Sound { volume, .. } => Some(Action::Sound { file: path, volume }),
+            _ => None,
+        })
+    });
+    let c = ctx.clone();
+    ui.on_big_typed(move |t| {
+        update_param(&c, |st| match st.key()?.action.clone() {
+            Action::BigImage { side, .. } => Some(Action::BigImage { file: t.to_string(), side }),
+            _ => None,
+        })
+    });
+    let c = ctx.clone();
+    ui.on_big_browse(move || {
+        let Some(file) = rfd::FileDialog::new()
+            .set_title("Choisir l'image (ou le GIF) à afficher sur tout le boîtier")
+            .add_filter("Images et GIF", &big_image::EXTENSIONS)
+            .pick_file()
+        else {
+            return;
+        };
+        let path = file.to_string_lossy().into_owned();
+        update_param(&c, |st| match st.key()?.action.clone() {
+            Action::BigImage { side, .. } => Some(Action::BigImage { file: path, side }),
+            _ => None,
+        })
+    });
+    let c = ctx.clone();
+    ui.on_big_side_toggled(move |on| {
+        update_param(&c, |st| match st.key()?.action.clone() {
+            Action::BigImage { file, .. } => Some(Action::BigImage { file, side: on }),
             _ => None,
         })
     });

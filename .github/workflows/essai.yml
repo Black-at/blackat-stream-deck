@@ -1,0 +1,35 @@
+# Essai d'une branche (tout sauf master) : compile, lance les tests et fabrique un .msi d'essai,
+# téléchargeable dans l'onglet Actions. Rien n'est publié dans les Releases.
+name: Essai
+
+on:
+  push:
+    branches-ignore: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  essai:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests
+        run: cargo test --workspace
+      - name: Compilation
+        run: cargo build --release --workspace
+      - name: WiX Toolset 3.14
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip -OutFile wix.zip
+          Expand-Archive wix.zip -DestinationPath wix
+      - name: Installeur .msi d'essai
+        run: python installer/make-msi.py --wix wix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: msi-essai
+          path: target/installer/*.msi
+          retention-days: 7

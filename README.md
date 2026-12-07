@@ -30,6 +30,7 @@ compte à rebours… sans ralentir le jeu ni le live (≈ 7 Mo de RAM dans le Ge
 - **Compteur** : +1, −1, zéro ; valeur écrite dans `%APPDATA%\soomfon-deck\compteurs\<nom>.txt` pour OBS
 - **Micro Windows** : coupe le micro par défaut pour toutes les applis (touche rouge quand coupé)
 - **Infos PC** : charge du processeur et de la mémoire
+- **Grande image** : une image ou un GIF animé sur tout le boîtier (écran de droite en option) ; n'importe quel appui la retire
 - **Dossiers** (un niveau), touches décoratives
 
 Dans l'éditeur, les plugins sont rangés par catégorie (OBS, Live & temps, Musique & son, Clavier & applis,

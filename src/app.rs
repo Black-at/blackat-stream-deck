@@ -23,6 +23,7 @@ use crate::{
     media::{self, NowPlaying},
     obs::{ObsCommand, ObsUpdate, Snapshot, WatchList},
     plugins::{
+        big_image::{self, Loaded},
         counter::Counters,
         countdown::{self, Countdowns},
         hotkey, launch,
@@ -51,6 +52,17 @@ pub enum AppEvent {
     Streamerbot(bool),
     /// Musique en cours (écran latéral).
     Music(Option<NowPlaying>),
+    /// Grande image chargée (ou erreur), pour la demande n° `token`.
+    BigImage { token: u64, key: OverlayKey, result: Result<Arc<Loaded>, String> },
+}
+
+/// Identifie une grande image découpée : fichier, écran de droite inclus, date du fichier.
+pub type OverlayKey = (String, bool, Option<std::time::SystemTime>);
+
+/// Grande image affichée sur le boîtier.
+struct Overlay {
+    loaded: Arc<Loaded>,
+    shown: Instant,
 }
 
 /// Page affichée.
@@ -97,6 +109,15 @@ pub struct App {
     mic: Mic,
     /// Charge du PC, mesurée chaque seconde seulement quand elle est affichée.
     system: Sampler,
+    /// Pour recevoir le résultat des chargements faits dans un autre fil.
+    events: UnboundedSender<AppEvent>,
+    /// Grande image affichée (elle remplace l'affichage normal des cases qu'elle couvre).
+    overlay: Option<Overlay>,
+    /// Chargement de grande image en cours (n° de la demande).
+    overlay_loading: Option<u64>,
+    overlay_token: u64,
+    /// Dernière grande image chargée : (fichier, écran de droite, date du fichier) → image découpée.
+    overlay_cache: Option<(OverlayKey, Arc<Loaded>)>,
 }
 
 impl App {
@@ -105,6 +126,7 @@ impl App {
         icons_dir: std::path::PathBuf,
         obs_tx: UnboundedSender<ObsCommand>,
         sb_tx: UnboundedSender<SbCommand>,
+        events: UnboundedSender<AppEvent>,
     ) -> Self {
         let renderer = Renderer::new(icons_dir.clone(), cfg.jpeg_quality);
         let music_wanted = Arc::new(AtomicBool::new(cfg.side.contains(&SideWidget::Music)));
@@ -124,6 +146,11 @@ impl App {
             counters: Counters::load(&crate::config::app_dir()),
             mic: Mic::default(),
             system: Sampler::default(),
+            events,
+            overlay: None,
+            overlay_loading: None,
+            overlay_token: 0,
+            overlay_cache: None,
         };
         app.send_watch_list();
         app.update_watchers();
@@ -152,8 +179,20 @@ impl App {
         self.music_wanted.clone()
     }
 
+    /// Rythme du battement : 0,5 s pendant un GIF de grande image, 1 s si un chrono, l'horloge…
+    /// est affiché, aucun sinon (le démon dort).
+    pub fn tick_period(&self) -> Option<std::time::Duration> {
+        if self.overlay.as_ref().is_some_and(|o| o.loaded.animated()) {
+            Some(std::time::Duration::from_millis(big_image::FRAME_MS))
+        } else if self.needs_tick() {
+            Some(std::time::Duration::from_secs(1))
+        } else {
+            None
+        }
+    }
+
     /// Faut-il un battement de 1 s ? (chrono du live visible, ou horloge sur l'écran latéral)
-    pub fn needs_tick(&self) -> bool {
+    fn needs_tick(&self) -> bool {
         let side = |w: SideWidget| self.cfg.side.contains(&w);
         side(SideWidget::Clock)
             || self.countdowns.active()
@@ -174,6 +213,7 @@ impl App {
             AppEvent::ConfigReloaded(cfg) => self.on_config(*cfg),
             AppEvent::Streamerbot(ok) => self.sb_ok = ok,
             AppEvent::Music(now) => self.music = now,
+            AppEvent::BigImage { token, key, result } => self.on_big_image(token, key, result),
         }
         if self.page != page {
             self.update_watchers();
@@ -217,6 +257,11 @@ impl App {
     // ── Appuis ──────────────────────────────────────────────────────────────
 
     fn on_key(&mut self, pos: usize) {
+        // Grande image affichée (ou en chargement) : n'importe quel appui la retire, sans rien déclencher.
+        if self.overlay.take().is_some() || self.overlay_loading.take().is_some() {
+            log::info!("Grande image retirée");
+            return;
+        }
         if self.page != PageRef::Root && pos == BACK_POS {
             log::debug!("Retour à la racine");
             self.page = PageRef::Root;
@@ -265,6 +310,51 @@ impl App {
             }
             Action::MicMute => self.mic.toggle(),
             Action::SystemInfo => {}
+            Action::BigImage { file, side } => self.show_big_image(&file, side),
+        }
+    }
+
+    /// Affiche la grande image : tout de suite si elle est déjà découpée, sinon après un
+    /// chargement fait dans un autre fil (le boîtier reste réactif pendant ce temps).
+    fn show_big_image(&mut self, file: &str, side: bool) {
+        if file.trim().is_empty() {
+            log::warn!("Touche « Grande image » sans image choisie");
+            return;
+        }
+        let modified = std::fs::metadata(file.trim().trim_matches('"')).and_then(|m| m.modified()).ok();
+        let key = (file.to_string(), side, modified);
+        if let Some((cached, loaded)) = &self.overlay_cache {
+            if *cached == key {
+                self.overlay = Some(Overlay { loaded: loaded.clone(), shown: Instant::now() });
+                return;
+            }
+        }
+        self.overlay_token += 1;
+        let token = self.overlay_token;
+        self.overlay_loading = Some(token);
+        let (events, file, quality) = (self.events.clone(), file.to_string(), self.cfg.jpeg_quality);
+        std::thread::spawn(move || {
+            let result = big_image::load(&file, side, quality).map_err(|e| format!("« {file} » : {e}"));
+            let _ = events.send(AppEvent::BigImage { token, key, result });
+        });
+    }
+
+    fn on_big_image(&mut self, token: u64, key: OverlayKey, result: Result<Arc<Loaded>, String>) {
+        // Demande annulée entre-temps (un appui pendant le chargement) : on ignore.
+        if self.overlay_loading != Some(token) {
+            return;
+        }
+        self.overlay_loading = None;
+        match result {
+            Ok(loaded) => {
+                log::info!(
+                    "Grande image affichée ({})",
+                    if loaded.animated() { format!("GIF, {} images", loaded.frames.len()) } else { "image fixe".into() }
+                );
+                self.overlay_cache = Some((key, loaded.clone()));
+                self.overlay = Some(Overlay { loaded, shown: Instant::now() });
+            }
+            Err(e) => log::warn!("Grande image {e}"),
         }
     }
 
@@ -418,9 +508,19 @@ impl App {
         }
         let side: Vec<KeyVisual> =
             (0..SLOTS - KEYS).map(|i| self.side_visual(self.cfg.side.get(i).copied().unwrap_or(SideWidget::None))).collect();
-        let images: [KeyImage; SLOTS] = std::array::from_fn(|i| {
+        let mut images: [KeyImage; SLOTS] = std::array::from_fn(|i| {
             if i < KEYS { self.renderer.render(&visuals[i]) } else { self.renderer.render(&side[i - KEYS]) }
         });
+        // Grande image : elle remplace les cases qu'elle couvre (image du GIF selon le temps écoulé).
+        if let Some(o) = &self.overlay {
+            let n = o.loaded.frames.len().max(1);
+            let index = (o.shown.elapsed().as_millis() as u64 / big_image::FRAME_MS) as usize % n;
+            for (slot, tile) in o.loaded.frames[index].iter().enumerate() {
+                if let Some(tile) = tile {
+                    images[slot] = tile.clone();
+                }
+            }
+        }
         images
     }
 

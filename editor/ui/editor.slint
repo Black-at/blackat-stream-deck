@@ -235,6 +235,11 @@ export component MainWindow inherits Window {
     in property <[string]> counter-steps;
     in-out property <int> counter-step-index;
     in property <string> counter-hint;
+    in-out property <string> big-file;
+    in-out property <bool> big-side;
+    callback big-typed(string);
+    callback big-browse();
+    callback big-side-toggled(bool);
     callback counter-typed(string);
     callback counter-step-chosen(int);
     callback sb-chosen(int);
@@ -774,6 +779,29 @@ export component MainWindow inherits Window {
                                 text: "Coupe ou rétablit le micro par défaut de Windows : Discord, OBS et les jeux l'entendent coupé en même temps. La touche passe au rouge quand il est coupé, même si tu le coupes depuis Windows ou ton casque.";
                                 font-size: 11px;
                                 wrap: word-wrap;
+                            }
+                            if root.param-kind == "bigimage": VerticalLayout {
+                                spacing: 6px;
+                                Label { text: "Image ou GIF animé (PNG, JPG, GIF)"; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    LineEdit {
+                                        placeholder-text: "C:\\…\\mon-image.png";
+                                        text <=> root.big-file;
+                                        edited(t) => { root.big-typed(t); }
+                                    }
+                                    Pill { text: "Parcourir…"; clicked => { root.big-browse(); } }
+                                }
+                                CheckBox {
+                                    text: "Inclure l'écran de droite dans l'image";
+                                    checked <=> root.big-side;
+                                    toggled => { root.big-side-toggled(self.checked); }
+                                }
+                                Label {
+                                    text: "Un appui affiche l'image sur tout le boîtier ; n'importe quel appui suivant remet tout comme avant. L'image remplit le boîtier sans être déformée (les bords qui dépassent sont coupés). GIF : 2 images par seconde au plus, à cause du câble USB du boîtier. Vidéo MP4 : convertis-la d'abord en GIF.";
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
                             }
                             if root.param-kind == "system": Label {
                                 text: "Affiche la charge du processeur et de la mémoire, mise à jour chaque seconde (seulement quand la touche est visible). Aucune action à l'appui.";

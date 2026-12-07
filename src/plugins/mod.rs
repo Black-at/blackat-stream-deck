@@ -3,6 +3,7 @@
 //! Chacun n'utilise que des fonctions intégrées à Windows et ne consomme rien tant qu'il
 //! n'est ni appuyé ni affiché.
 
+pub mod big_image;
 pub mod counter;
 pub mod countdown;
 pub mod hotkey;

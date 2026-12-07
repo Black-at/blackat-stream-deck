@@ -21,6 +21,7 @@ Décisions validées le 2026-11-09.
 | Autres actions | Toutes retenues : raccourcis clavier, muet Discord, Spotify, marqueurs/clips Twitch, lancement d'applis. |
 | Plugins (2026-11-22) | Ajoutés : **raccourci clavier / macro**, **lancer** (appli, site, fichier), **soundboard** (l'app joue désormais des sons, via le lecteur MCI de Windows, sans bibliothèque audio) et **compte à rebours**. Code dans `src/plugins/`. |
 | Plugins (2026-11-22, suite) | **Coil retiré** (ses touches disparaissent des anciennes configs au chargement). Ajoutés : **taper un texte**, **compteur**, **micro Windows**, **infos PC** ; écran latéral : **état OBS**, **charge du PC**, **micro**. Choix des plugins dans l'éditeur : panneau par catégories avec recherche. Installeur refait par GitHub à chaque envoi de code. |
+| Grande image (2026-12-07) | Plugin « Grande image » : image ou GIF découpé sur les 15 touches (+ écran de droite en option), n'importe quel appui la retire. GIF limité à ~2 images/s par le débit USB du boîtier ; pas de MP4. Catégorie « Personnalisation » dans l'éditeur. |
 | Retour visuel | Oui : scène active en surbrillance, REC/LIVE, **chrono du live**. |
 | Dossiers | **1 seul niveau** : page racine → dossier. Pas de dossier dans un dossier. |
 | Touche Retour | **En bas à droite**, fixe dans chaque dossier (14 actions + Retour). |

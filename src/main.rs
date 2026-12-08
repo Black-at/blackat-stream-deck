@@ -26,6 +26,17 @@ fn main() {
         return;
     }
 
+    // `soomfon-deck.exe --claude-statusline` : barre d'état de Claude Code (version terminal). Note les
+    // limites de l'abonnement pour la roue du Stream Deck et affiche une ligne courte dans le terminal.
+    if args.iter().any(|a| a == "--claude-statusline") {
+        let mut input = String::new();
+        let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut input);
+        let line = soomfon_deck::plugins::claude_limits::record(&config::app_dir(), &input);
+        // Sans terminal (lancé à la main), l'écriture échoue : sans gravité.
+        let _ = std::io::Write::write_all(&mut std::io::stdout(), format!("{line}\n").as_bytes());
+        return;
+    }
+
     logger::init(&config::app_dir().join("soomfon-deck.log"));
     // Les plantages internes vont dans le journal (la tâche concernée est relancée).
     std::panic::set_hook(Box::new(|info| log::error!("Plantage interne : {info}")));

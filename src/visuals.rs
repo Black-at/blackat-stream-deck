@@ -7,6 +7,7 @@ use crate::{
     config::{Action, KeyConfig, SideWidget, parse_color},
     media::NowPlaying,
     plugins::{
+        claude_limits::Limits,
         claude_status::View as ClaudeView,
         claude_usage::{Totals, short},
         countdown,
@@ -107,6 +108,8 @@ pub struct SideState<'a> {
     /// Tokens Claude Code d'aujourd'hui (`None` = pas encore lus).
     pub claude_today: Option<Totals>,
     pub claude_status: ClaudeView,
+    /// Limites de l'abonnement Claude (`None` = jamais reçues).
+    pub claude_limits: Option<Limits>,
 }
 
 /// Libellé d'un contenu de l'écran latéral (éditeur).
@@ -121,6 +124,7 @@ pub fn side_label(widget: SideWidget) -> &'static str {
         SideWidget::Mic => "Micro Windows (coupé ?)",
         SideWidget::ClaudeTokens => "Tokens Claude (aujourd'hui)",
         SideWidget::ClaudeStatus => "Statut de Claude",
+        SideWidget::ClaudeLimits => "Limites Claude (5 h, semaine)",
         SideWidget::Scene => "Scène OBS active",
         SideWidget::None => "Vide",
     }
@@ -168,6 +172,7 @@ pub fn side_visual(widget: SideWidget, s: &SideState) -> KeyVisual {
         SideWidget::Mic => return mic_visual(s.mic_muted, None),
         SideWidget::ClaudeTokens => return claude_tokens_visual(s.claude_today, "aujourd'hui", BG),
         SideWidget::ClaudeStatus => return claude_status_visual(s.claude_status),
+        SideWidget::ClaudeLimits => return claude_limits_visual(s.claude_limits),
         SideWidget::ObsStatus => {
             if !s.obs_connected {
                 v.icon = Some("obs/scene.svg".into());
@@ -305,4 +310,42 @@ pub fn claude_status_visual(view: ClaudeView) -> KeyVisual {
         ClaudeView::Done => ([22, 84, 52], vec![TextLine::new("Claude", 11, [200, 240, 215], 1), TextLine::new("TERMINÉ", 15, WHITE, 1)]),
     };
     KeyVisual { bg, lines, ..KeyVisual::blank() }
+}
+
+/// Roue des limites Claude : anneau = limite de 5 heures, % en grand, semaine en dessous.
+/// Bleu, puis orange à partir de 50 %, rouge à partir de 80 %.
+pub fn claude_limits_visual(limits: Option<Limits>) -> KeyVisual {
+    const GREY: [u8; 3] = [150, 165, 195];
+    const LIGHT: [u8; 3] = [220, 228, 255];
+    let Some(l) = limits else {
+        return KeyVisual {
+            bg: [10, 14, 26],
+            lines: vec![
+                TextLine::new("Limites", 11, CLAUDE_ORANGE, 1),
+                TextLine::new("–", 20, GREY, 1),
+                TextLine::new("terminal", 9, GREY, 1),
+            ],
+            ..KeyVisual::blank()
+        };
+    };
+    let five = l.five_hour.map(|w| w.pct).unwrap_or(0.0);
+    let color = match five {
+        p if p >= 80.0 => [255, 92, 80],
+        p if p >= 50.0 => [255, 170, 60],
+        _ => [58, 116, 255],
+    };
+    let week = match l.seven_day {
+        Some(w) => format!("sem. {} %", w.pct.round() as u32),
+        None => "sem. –".to_string(),
+    };
+    KeyVisual {
+        bg: [12, 16, 30],
+        dial: Some(Dial { lit: ((five / 100.0) * 60.0).round().clamp(0.0, 60.0) as u8, color, embers: 0, phase: 0 }),
+        lines: vec![
+            TextLine::new("5 h", 9, GREY, 1),
+            TextLine::new(format!("{} %", five.round() as u32), 20, [255, 255, 255], 1),
+            TextLine::new(week, 9, LIGHT, 1),
+        ],
+        ..KeyVisual::blank()
+    }
 }

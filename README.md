@@ -32,6 +32,7 @@ compte à rebours… sans ralentir le jeu ni le live (≈ 7 Mo de RAM dans le Ge
 - **Infos PC** : charge du processeur et de la mémoire
 - **Tokens Claude** : tokens utilisés par Claude Code aujourd'hui (ou dans la conversation en cours), lus dans ses fichiers locaux
 - **Statut de Claude** : travaille, t'attend (orange) ou a fini (vert), grâce aux hooks de Claude Code (`soomfon-deck.exe --claude-status <état>`)
+- **Limites Claude** : roue des limites de l'abonnement (5 heures, semaine), via la barre d'état de Claude Code version terminal (`soomfon-deck.exe --claude-statusline`)
 - **Grande image** : une image ou un GIF animé sur tout le boîtier (écran de droite en option) ; n'importe quel appui la retire
 - **Dossiers** (un niveau), touches décoratives
 

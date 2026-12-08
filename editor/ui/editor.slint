@@ -797,6 +797,11 @@ export component MainWindow inherits Window {
                                     wrap: word-wrap;
                                 }
                             }
+                            if root.param-kind == "claudelimits": Label {
+                                text: "Roue de l'abonnement Claude : l'anneau et le grand chiffre = limite de 5 heures, en dessous = limite de la semaine. Bleu, orange dès 50 %, rouge dès 80 %. Les chiffres viennent de la barre d'état de Claude Code version terminal : ils se mettent à jour quand tu utilises Claude dans un terminal (l'appli de bureau ne les partage pas). Une limite repasse à 0 % à son heure de remise à zéro.";
+                                font-size: 11px;
+                                wrap: word-wrap;
+                            }
                             if root.param-kind == "claudestatus": Label {
                                 text: "Montre si Claude Code travaille, t'attend (question, demande d'accord : la touche passe à l'orange) ou a fini (vert). Claude Code prévient le Stream Deck grâce à des « hooks » réglés dans ~/.claude/settings.json.";
                                 font-size: 11px;

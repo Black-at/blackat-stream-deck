@@ -67,11 +67,13 @@ pub enum SideWidget {
     ClaudeTokens,
     /// Claude Code travaille, t'attend ou a fini.
     ClaudeStatus,
+    /// Limites de l'abonnement Claude (5 heures, semaine).
+    ClaudeLimits,
 }
 
 impl SideWidget {
     /// Ordre proposé dans l'éditeur.
-    pub const ALL: [SideWidget; 11] = [
+    pub const ALL: [SideWidget; 12] = [
         SideWidget::Music,
         SideWidget::Clock,
         SideWidget::Logo,
@@ -82,6 +84,7 @@ impl SideWidget {
         SideWidget::Mic,
         SideWidget::ClaudeStatus,
         SideWidget::ClaudeTokens,
+        SideWidget::ClaudeLimits,
         SideWidget::None,
     ];
 
@@ -98,6 +101,7 @@ impl SideWidget {
             SideWidget::Mic => "mic",
             SideWidget::ClaudeTokens => "claude_tokens",
             SideWidget::ClaudeStatus => "claude_status",
+            SideWidget::ClaudeLimits => "claude_limits",
         }
     }
 }
@@ -205,6 +209,8 @@ pub enum Action {
     },
     /// Claude Code travaille, t'attend ou a fini (prévenu par les hooks de Claude Code).
     ClaudeStatus,
+    /// Roue des limites de l'abonnement Claude (5 heures et semaine), via la barre d'état de Claude Code.
+    ClaudeLimits,
     /// Grande image (ou GIF animé) sur tout le boîtier ; n'importe quel appui la retire.
     BigImage {
         file: String,
@@ -508,6 +514,7 @@ fn action_inline(a: &Action) -> String {
         Action::SystemInfo => t("system_info"),
         Action::ClaudeTokens { scope } => format!("{{ type = \"claude_tokens\", scope = \"{}\" }}", scope.id()),
         Action::ClaudeStatus => t("claude_status"),
+        Action::ClaudeLimits => t("claude_limits"),
         Action::BigImage { file, side: false } => format!("{{ type = \"big_image\", file = {} }}", q(file)),
         Action::BigImage { file, side: true } => format!("{{ type = \"big_image\", file = {}, side = true }}", q(file)),
         Action::Hotkey { keys } => format!("{{ type = \"hotkey\", keys = {} }}", q(keys)),
@@ -532,7 +539,7 @@ pub fn to_toml(cfg: &Config) -> String {
     // Avant les sections [obs] / [streamerbot] : c'est une valeur de premier niveau.
     let side: Vec<String> = cfg.side.iter().map(|w| q(w.id())).collect();
     out.push_str(&format!(
-        "side = [{}]    # écran de droite, de haut en bas : music, clock, logo, stream_timer, scene, obs_status, system, mic, claude_status, claude_tokens, none\n",
+        "side = [{}]    # écran de droite, de haut en bas : music, clock, logo, stream_timer, scene, obs_status, system, mic, claude_status, claude_tokens, claude_limits, none\n",
         side.join(", ")
     ));
     if cfg.obs != ObsConfig::default() {
@@ -712,8 +719,8 @@ mod tests {
             Action::Text { text: "GG à tous \"les\" 🔥".into(), enter: true },
             Action::Text { text: "!discord".into(), enter: false },
             Action::Counter { name: "Morts".into(), step: -1 },
-            Action::MicMute,
             Action::ClaudeTokens { scope: ClaudeScope::Session },
+            Action::ClaudeLimits,
             Action::BigImage { file: r"C:\Images\fond.gif".into(), side: true },
         ];
         // Positions libres du dossier (3, 4, 5 sont prises ci-dessus, 14 = Retour).

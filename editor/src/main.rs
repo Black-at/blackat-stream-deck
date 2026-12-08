@@ -24,9 +24,10 @@ use soomfon_deck::{
     layout::{BACK_POS, KEYS, SIDE},
     render::{KeyVisual, PreviewImage, Renderer, list_icons},
     media::NowPlaying,
-    plugins::{big_image, claude_status::View as ClaudeView, claude_usage::Totals, counter, countdown, hotkey, launch, sound, system::Stats},
+    plugins::{big_image, claude_limits::{Limits, Window}, claude_status::View as ClaudeView, claude_usage::Totals, counter, countdown, hotkey, launch, sound, system::Stats},
     visuals::{
-        DEFAULT_BG, SCENE_BG, SWATCHES, SideState, back_visual, base_visual, claude_status_visual, claude_tokens_visual,
+        DEFAULT_BG, SCENE_BG, SWATCHES, SideState, back_visual, base_visual, claude_limits_visual, claude_status_visual,
+        claude_tokens_visual,
         counter_visual, countdown_visual, mic_visual, side_label, side_visual, system_visual,
     },
 };
@@ -66,6 +67,7 @@ enum Kind {
     BigImage,
     ClaudeTokens,
     ClaudeStatus,
+    ClaudeLimits,
     Decor,
 }
 
@@ -94,7 +96,7 @@ const fn plugin(kind: Kind, name: &'static str, desc: &'static str, cat: usize) 
     Plugin { kind, name, desc, cat }
 }
 
-const PLUGINS: [Plugin; 25] = [
+const PLUGINS: [Plugin; 26] = [
     plugin(Kind::Scene, "Changer de scène", "Passe en direct sur la scène choisie", 0),
     plugin(Kind::Record, "Enregistrer", "Démarre / arrête l'enregistrement", 0),
     plugin(Kind::RecordPause, "Pause REC", "Met en pause / reprend l'enregistrement", 0),
@@ -118,6 +120,7 @@ const PLUGINS: [Plugin; 25] = [
     plugin(Kind::BigImage, "Grande image", "Une image ou un GIF sur tout le boîtier", 6),
     plugin(Kind::ClaudeStatus, "Statut de Claude", "Travaille, t'attend ou a fini", 7),
     plugin(Kind::ClaudeTokens, "Tokens Claude", "Tokens utilisés aujourd'hui ou dans la conversation", 7),
+    plugin(Kind::ClaudeLimits, "Limites Claude", "Roue des limites 5 h et semaine (terminal)", 7),
     plugin(Kind::Folder, "Ouvrir un dossier", "Range d'autres touches dans un dossier", 8),
     plugin(Kind::Decor, "Décoration", "Image ou texte, sans action", 8),
 ];
@@ -153,6 +156,7 @@ fn sample_action(kind: Kind) -> Action {
         Kind::BigImage => Action::BigImage { file: String::new(), side: false },
         Kind::ClaudeTokens => Action::ClaudeTokens { scope: ClaudeScope::Today },
         Kind::ClaudeStatus => Action::ClaudeStatus,
+        Kind::ClaudeLimits => Action::ClaudeLimits,
         Kind::Decor | Kind::Empty => Action::None,
     }
 }
@@ -161,6 +165,12 @@ fn sample_action(kind: Kind) -> Action {
 const SAMPLE_STATS: Stats = Stats { cpu: 23, ram: 48, ram_used_gb: 7.7, ram_total_gb: 16.0 };
 
 /// Exemple de tokens Claude pour les aperçus (les vrais chiffres sont lus par le démon).
+/// Exemple de limites (5 h : 5 %, semaine : 23 %, comme dans l'appli) pour les aperçus.
+const SAMPLE_LIMITS: Limits = Limits {
+    five_hour: Some(Window { pct: 5.0, resets_at: u64::MAX }),
+    seven_day: Some(Window { pct: 23.0, resets_at: u64::MAX }),
+};
+
 const SAMPLE_TOKENS: Totals = Totals { input: 12_000, output: 85_000, cache_write: 300_000, cache_read: 2_000_000, replies: 140 };
 
 /// Aperçu d'une touche, au plus près de ce qu'affiche le boîtier.
@@ -173,6 +183,7 @@ fn preview_visual(k: &KeyConfig, counters: &counter::Counters) -> KeyVisual {
         Action::SystemInfo => system_visual(Some(SAMPLE_STATS), v.bg),
         Action::ClaudeTokens { scope } => claude_tokens_visual(Some(SAMPLE_TOKENS), scope.short(), v.bg),
         Action::ClaudeStatus => claude_status_visual(ClaudeView::Waiting(1)),
+        Action::ClaudeLimits => claude_limits_visual(Some(SAMPLE_LIMITS)),
         _ => v,
     }
 }
@@ -199,6 +210,7 @@ fn kind_of(a: &Action) -> Kind {
         Action::BigImage { .. } => Kind::BigImage,
         Action::ClaudeTokens { .. } => Kind::ClaudeTokens,
         Action::ClaudeStatus => Kind::ClaudeStatus,
+        Action::ClaudeLimits => Kind::ClaudeLimits,
         Action::Hotkey { .. } => Kind::Hotkey,
         Action::Launch { .. } => Kind::Launch,
         Action::Sound { .. } => Kind::Sound,
@@ -223,6 +235,7 @@ fn param_kind(k: Kind) -> &'static str {
         Kind::BigImage => "bigimage",
         Kind::ClaudeTokens => "claudetokens",
         Kind::ClaudeStatus => "claudestatus",
+        Kind::ClaudeLimits => "claudelimits",
         Kind::Hotkey => "hotkey",
         Kind::Launch => "launch",
         Kind::Sound => "sound",
@@ -254,7 +267,7 @@ fn default_icon(a: &Action) -> Option<String> {
         // L'image choisie sert d'icône : la touche en montre un aperçu.
         Action::BigImage { file, .. } if !file.trim().is_empty() => return Some(file.trim().to_string()),
         Action::BigImage { .. } => "misc/image.svg",
-        Action::ClaudeTokens { .. } | Action::ClaudeStatus => "misc/ai.svg",
+        Action::ClaudeTokens { .. } | Action::ClaudeStatus | Action::ClaudeLimits => "misc/ai.svg",
         Action::Hotkey { .. } => "misc/keyboard.svg",
         Action::Launch { .. } => "misc/launch.svg",
         Action::Sound { .. } => "misc/soundboard.svg",
@@ -288,7 +301,7 @@ fn default_label(a: &Action) -> Option<String> {
         Action::SystemInfo => return None,
         Action::BigImage { file, .. } if file.trim().is_empty() => "Image".into(),
         Action::BigImage { .. } => return None,
-        Action::ClaudeTokens { .. } | Action::ClaudeStatus => return None,
+        Action::ClaudeTokens { .. } | Action::ClaudeStatus | Action::ClaudeLimits => return None,
         Action::Hotkey { keys } => {
             let pretty = hotkey::pretty(keys);
             if pretty.is_empty() || pretty.chars().count() > 14 { "Raccourci".into() } else { pretty }
@@ -536,6 +549,7 @@ fn refresh_tiles(ui: &MainWindow, st: &mut State) {
         record_paused: false,
         claude_today: Some(SAMPLE_TOKENS),
         claude_status: ClaudeView::Working,
+        claude_limits: Some(SAMPLE_LIMITS),
     };
     let side: Vec<Tile> = (0..SIDE)
         .map(|i| {
@@ -750,6 +764,7 @@ fn refresh_picker(ui: &MainWindow, st: &mut State, current: Kind) {
                     Kind::SystemInfo => system_visual(Some(SAMPLE_STATS), bg),
                     Kind::ClaudeTokens => claude_tokens_visual(Some(SAMPLE_TOKENS), "aujourd'hui", bg),
                     Kind::ClaudeStatus => claude_status_visual(ClaudeView::Waiting(1)),
+                    Kind::ClaudeLimits => claude_limits_visual(Some(SAMPLE_LIMITS)),
                     Kind::Counter => counter_visual(visual, "Morts", 3),
                     _ => visual,
                 };
@@ -1227,6 +1242,7 @@ fn install_callbacks(ui: &MainWindow, ctx: &Ctx) {
                     | Kind::BigImage
                     | Kind::ClaudeTokens
                     | Kind::ClaudeStatus
+                    | Kind::ClaudeLimits
                     | Kind::Decor
                     | Kind::Empty => sample_action(kind),
                 };

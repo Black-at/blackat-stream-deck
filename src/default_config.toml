@@ -61,4 +61,5 @@ keys = [
 #   { type = "big_image", file = "C:\\Images\\fond.png", side = false }   (grande image ou GIF sur tout le boîtier)
 #   { type = "claude_tokens", scope = "today" }   (tokens Claude Code ; "session" = conversation en cours)
 #   { type = "claude_status" }                     (Claude travaille / t'attend / a fini, via les hooks)
+#   { type = "claude_limits" }                     (roue des limites Claude 5 h / semaine, via la barre d'état de Claude Code terminal)
 #   { type = "none" }                              (touche décorative)

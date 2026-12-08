@@ -24,6 +24,7 @@ use crate::{
     obs::{ObsCommand, ObsUpdate, Snapshot, WatchList},
     plugins::{
         big_image::{self, Loaded},
+        claude_limits,
         claude_status,
         claude_usage::ClaudeUsage,
         counter::Counters,
@@ -37,7 +38,8 @@ use crate::{
     streamerbot::SbCommand,
     render::{KeyImage, KeyVisual, Renderer},
     visuals::{
-        ACTIVE_RED, PAUSED_AMBER, SideState, back_visual, base_visual, claude_status_visual, claude_tokens_visual,
+        ACTIVE_RED, PAUSED_AMBER, SideState, back_visual, base_visual, claude_limits_visual, claude_status_visual,
+        claude_tokens_visual,
         counter_visual, countdown_visual, mic_visual, side_visual, system_visual,
     },
 };
@@ -115,6 +117,8 @@ pub struct App {
     claude_usage: ClaudeUsage,
     /// Statut de Claude Code (écrit par ses hooks).
     claude_status: claude_status::Watcher,
+    /// Limites de l'abonnement Claude (écrites par la barre d'état de Claude Code).
+    claude_limits: claude_limits::Watcher,
     /// Pour recevoir le résultat des chargements faits dans un autre fil.
     events: UnboundedSender<AppEvent>,
     /// Grande image affichée (elle remplace l'affichage normal des cases qu'elle couvre).
@@ -154,6 +158,7 @@ impl App {
             system: Sampler::default(),
             claude_usage: ClaudeUsage::default(),
             claude_status: claude_status::Watcher::new(&crate::config::app_dir()),
+            claude_limits: claude_limits::Watcher::new(&crate::config::app_dir()),
             events,
             overlay: None,
             overlay_loading: None,
@@ -208,6 +213,7 @@ impl App {
             || self.shows_mic()
             || self.shows_claude_usage()
             || self.shows_claude_status()
+            || self.shows_claude_limits()
             || (self.obs.stream_active
                 && (side(SideWidget::StreamTimer)
                     || self.current_keys().iter().any(|k| matches!(k.action, Action::StreamTimer))))
@@ -243,6 +249,9 @@ impl App {
         if self.shows_claude_status() {
             self.claude_status.refresh();
         }
+        if self.shows_claude_limits() {
+            self.claude_limits.refresh();
+        }
         self.redraw();
     }
 
@@ -262,6 +271,12 @@ impl App {
     fn shows_claude_status(&self) -> bool {
         self.cfg.side.contains(&SideWidget::ClaudeStatus)
             || self.current_keys().iter().any(|k| matches!(k.action, Action::ClaudeStatus))
+    }
+
+    /// La roue des limites Claude est-elle affichée ?
+    fn shows_claude_limits(&self) -> bool {
+        self.cfg.side.contains(&SideWidget::ClaudeLimits)
+            || self.current_keys().iter().any(|k| matches!(k.action, Action::ClaudeLimits))
     }
 
     /// L'état du micro Windows est-il affiché ?
@@ -341,7 +356,7 @@ impl App {
             Action::SystemInfo => {}
             Action::BigImage { file, side } => self.show_big_image(&file, side),
             // Affichage seul.
-            Action::ClaudeTokens { .. } | Action::ClaudeStatus => {}
+            Action::ClaudeTokens { .. } | Action::ClaudeStatus | Action::ClaudeLimits => {}
         }
     }
 
@@ -570,6 +585,7 @@ impl App {
             record_paused: o.record_paused,
             claude_today: self.claude_usage.current().map(|s| s.today),
             claude_status: self.claude_status.view(),
+            claude_limits: self.claude_limits.view(),
         };
         side_visual(widget, &state)
     }
@@ -624,6 +640,7 @@ impl App {
                 return claude_tokens_visual(totals, scope.short(), v.bg);
             }
             Action::ClaudeStatus => return claude_status_visual(self.claude_status.view()),
+            Action::ClaudeLimits => return claude_limits_visual(self.claude_limits.view()),
             Action::Countdown { seconds } => {
                 let view = match self.page_index() {
                     Some(page) => self.countdowns.view((page, key.pos), Instant::now()),

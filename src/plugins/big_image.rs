@@ -5,8 +5,9 @@
 //! encodées une fois pour toutes au chargement, dans un fil à part : ensuite, afficher une image
 //! ne coûte que l'envoi USB.
 //!
-//! GIF animés : le câble USB du boîtier met environ 0,5 s à envoyer les 15 touches (voir
-//! docs/MATERIEL.md), d'où une animation lente, une image toutes les demi-secondes au plus.
+//! GIF animés : le câble USB du boîtier met environ 0,6 s à envoyer les 15 touches (voir
+//! docs/MATERIEL.md). Enchaîner les envois sans pause finit par bloquer le boîtier : on passe
+//! donc à l'image suivante toutes les secondes, ce qui laisse le câble respirer entre deux.
 
 use std::{io::BufReader, path::Path, sync::Arc};
 
@@ -18,8 +19,8 @@ use crate::{
 };
 
 /// Intervalle entre deux images d'un GIF sur le boîtier.
-pub const FRAME_MS: u64 = 500;
-/// Images gardées au plus pour un GIF (20 s d'animation, ~3 Mo en mémoire).
+pub const FRAME_MS: u64 = 1000;
+/// Images gardées au plus pour un GIF (40 s d'animation, ~3 Mo en mémoire).
 const MAX_FRAMES: usize = 40;
 /// Fichiers plus gros refusés (un GIF énorme mettrait longtemps à décoder).
 const MAX_FILE_BYTES: u64 = 40 * 1024 * 1024;
@@ -154,13 +155,13 @@ mod tests {
     }
 
     #[test]
-    fn gif_echantillonne_toutes_les_demi_secondes() {
+    fn gif_echantillonne_toutes_les_secondes() {
         use image::{Delay, Frame as GifFrame, codecs::gif::GifEncoder};
         let path = temp("anim.gif");
         let mut enc = GifEncoder::new(std::fs::File::create(&path).unwrap());
-        // 6 images de 250 ms = 1,5 s → 3 images à 0 / 500 / 1000 ms.
-        for i in 0..6u8 {
-            let img = RgbaImage::from_pixel(40, 24, image::Rgba([i * 40, 0, 0, 255]));
+        // 10 images de 250 ms = 2,5 s → 3 images à 0 / 1000 / 2000 ms.
+        for i in 0..10u8 {
+            let img = RgbaImage::from_pixel(40, 24, image::Rgba([i * 25, 0, 0, 255]));
             enc.encode_frame(GifFrame::from_parts(img, 0, 0, Delay::from_numer_denom_ms(250, 1))).unwrap();
         }
         drop(enc);

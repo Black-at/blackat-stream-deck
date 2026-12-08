@@ -115,7 +115,7 @@ async fn run() -> Result<(), String> {
             } => app.tick(),
         }
 
-        // Rythme du battement : aucun (on dort), 1 s (chrono, horloge…) ou 0,5 s (GIF de grande image).
+        // Rythme du battement : aucun (on dort) ou 1 s (chrono, horloge, GIF de grande image…).
         let wanted = app.tick_period();
         if wanted != period {
             period = wanted;

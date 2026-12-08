@@ -236,8 +236,19 @@ async fn session(
         keep_alive.tick().await;
 
         loop {
-            if !guarded(PAINT, paint(device, frame_rx, &mut shown)).await {
-                return SessionEnd::Lost;
+            match tokio::time::timeout(PAINT, paint(device, frame_rx, &mut shown)).await {
+                // Gros envoi (page entière, image d'un GIF…) : petite pause avant le suivant.
+                // Sans elle, des envois collés les uns aux autres finissent par bloquer le boîtier.
+                Ok(Ok(sent)) if sent >= BIG_PAINT => sleep(REST).await,
+                Ok(Ok(_)) => {}
+                Ok(Err(e)) => {
+                    log::debug!("Écriture USB échouée : {e:?}");
+                    return SessionEnd::Lost;
+                }
+                Err(_) => {
+                    log::warn!("Le boîtier ne répond plus (écriture bloquée {PAINT:?}), reconnexion");
+                    return SessionEnd::Lost;
+                }
             }
             tokio::select! {
                 _ = &mut dead_rx => return SessionEnd::Lost,
@@ -273,6 +284,10 @@ async fn session(
 const SHORT: Duration = Duration::from_secs(3);
 /// Délai maximal pour dessiner une page complète (~0,6 s en temps normal).
 const PAINT: Duration = Duration::from_secs(8);
+/// À partir de combien de touches envoyées d'un coup on laisse respirer le boîtier…
+const BIG_PAINT: usize = 10;
+/// … et pendant combien de temps.
+const REST: Duration = Duration::from_millis(250);
 
 /// Exécute une opération USB avec un délai maximal. `false` = échec ou blocage : le boîtier
 /// est considéré comme perdu et on se reconnecte, plutôt que de rester figé.
@@ -296,12 +311,13 @@ async fn guarded(limit: Duration, op: impl Future<Output = Result<(), MirajazzEr
 const BATCH: usize = 5;
 
 /// Envoie les touches qui diffèrent de ce qui est affiché. S'interrompt pour repartir de la
-/// nouvelle cible si la frame change pendant l'envoi.
+/// nouvelle cible si la frame change pendant l'envoi. Renvoie le nombre de touches envoyées.
 async fn paint(
     device: &Device,
     frame_rx: &mut watch::Receiver<Frame>,
     shown: &mut [Option<KeyImage>; SLOTS],
-) -> Result<(), MirajazzError> {
+) -> Result<usize, MirajazzError> {
+    let mut total = 0;
     'restart: loop {
         let target = frame_rx.borrow_and_update().clone();
         let start = Instant::now();
@@ -311,7 +327,7 @@ async fn paint(
             })
             .collect();
         if changed.is_empty() {
-            return Ok(());
+            return Ok(total);
         }
 
         let mut sent = 0;
@@ -324,11 +340,12 @@ async fn paint(
                 shown[pos] = Some(target[pos].clone());
             }
             sent += batch.len();
+            total += batch.len();
             if frame_rx.has_changed().unwrap_or(false) {
                 continue 'restart;
             }
         }
         log::debug!("{sent} touche(s) envoyée(s) en {:?}", start.elapsed());
-        return Ok(());
+        return Ok(total);
     }
 }

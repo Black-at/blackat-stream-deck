@@ -50,6 +50,7 @@ Chaque case donne `index image → index brut reçu à l'appui`. L'index image e
 - La qualité JPEG compte peu : on passe de 4–6 rapports de 512 o par touche en q80 à 3–4 en q50.
 - OBS 32 envoie `outputActive = false` sur une **pause** d'enregistrement : l'état se déduit de `outputState`.
 - Écrire juste après un branchement échoue (`0x8007001F`) ou bloque : le démon attend 1,5 s et borne chaque écriture.
+- Enchaîner des pages complètes sans pause (GIF de grande image à 0,5 s par image, 2026-12-08) bloque le boîtier au bout de quelques secondes : le démon fait une pause de 250 ms après chaque gros envoi, les GIF passent à 1 image par seconde, et un GIF en cours est arrêté si le boîtier décroche.
 
 **Goulot d'étranglement identifié : l'envoi USB.** Chaque touche coûte environ 7 rapports de 512 octets. Pistes pour la phase rendu :
 1. N'envoyer que les touches qui changent.

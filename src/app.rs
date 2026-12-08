@@ -192,7 +192,7 @@ impl App {
         self.music_wanted.clone()
     }
 
-    /// Rythme du battement : 0,5 s pendant un GIF de grande image, 1 s si un chrono, l'horloge…
+    /// Rythme du battement : 1 s pendant un GIF de grande image, 1 s si un chrono, l'horloge…
     /// est affiché, aucun sinon (le démon dort).
     pub fn tick_period(&self) -> Option<std::time::Duration> {
         if self.overlay.as_ref().is_some_and(|o| o.loaded.animated()) {
@@ -224,7 +224,14 @@ impl App {
         match event {
             AppEvent::Key(pos) => self.on_key(pos),
             AppEvent::DeviceConnected => log::debug!("Boîtier prêt"),
-            AppEvent::DeviceDisconnected => {}
+            AppEvent::DeviceDisconnected => {
+                // Un GIF qui tournait quand le boîtier a décroché : on l'arrête, sinon il le
+                // ferait décrocher à nouveau dès la reconnexion.
+                if self.overlay.as_ref().is_some_and(|o| o.loaded.animated()) {
+                    self.overlay = None;
+                    log::warn!("Grande image (GIF) arrêtée : le boîtier ne suivait plus");
+                }
+            }
             AppEvent::Obs(update) => self.on_obs(update),
             AppEvent::ConfigReloaded(cfg) => self.on_config(*cfg),
             AppEvent::Streamerbot(ok) => self.sb_ok = ok,

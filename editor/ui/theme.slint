@@ -4,20 +4,14 @@
 // un seul accent (bleu-violet), beaucoup d'espace. Aucune animation permanente : la fenêtre
 // ne se redessine que quand on la touche (CPU ≈ 0 % au repos).
 //
-// Typographie (trois rôles) :
-// - Inter (intégrée à l'exécutable, licence OFL dans resources/fonts) : textes et libellés.
-// - Bahnschrift (fournie avec Windows 10/11, rien à embarquer) : titres et en-têtes.
-// - Cascadia Mono (fournie avec Windows 11) : chiffres, chemins, codes couleur, adresses.
-//   Absente (vieux Windows 10) : Slint retombe sur Inter, rien ne casse.
-
-import "../../resources/fonts/Inter-Regular.ttf";
-import "../../resources/fonts/Inter-SemiBold.ttf";
-import "../../resources/fonts/Inter-Bold.ttf";
+// Typographie : Segoe UI Variable, la police de Windows 11 (rien à embarquer dans l'exécutable),
+// pour toute l'interface ; Cascadia Mono (fournie avec Windows 11) pour les chiffres et adresses.
+// Absentes (vieux Windows 10) : Windows prend sa police par défaut, rien ne casse.
 
 export global Theme {
     // Polices
-    out property <string> font: "Inter";
-    out property <string> display: "Bahnschrift";
+    out property <string> font: "Segoe UI Variable";
+    out property <string> display: "Segoe UI Variable";
     out property <string> mono: "Cascadia Mono";
 
     // Fond et surfaces (du plus profond au plus haut)
@@ -76,7 +70,7 @@ export component Label inherits Text {
     font-weight: 500;
 }
 
-/// Titre (Bahnschrift).
+/// Titre.
 export component Title inherits Text {
     color: Theme.text;
     font-family: Theme.display;

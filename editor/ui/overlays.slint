@@ -95,16 +95,16 @@ component LibraryRow inherits Rectangle {
     in property <bool> theme;
     callback clicked;
 
-    height: 44px;
+    height: 36px;
     border-radius: Theme.radius-small;
     background: active ? Theme.accent-soft : (ta.has-hover ? Theme.hover : transparent);
     animate background { duration: 100ms; }
 
     if root.active: Rectangle {
         x: 0px;
-        y: 11px;
+        y: 9px;
         width: 3px;
-        height: parent.height - 22px;
+        height: parent.height - 18px;
         border-radius: 1.5px;
         background: Theme.accent;
     }
@@ -122,19 +122,11 @@ component LibraryRow inherits Rectangle {
         }
         VerticalLayout {
             alignment: center;
-            spacing: 1px;
             Text {
                 text: root.name;
                 color: root.active ? Theme.text : Theme.soft;
                 font-size: 13px;
                 font-weight: root.active ? 600 : 500;
-                overflow: elide;
-            }
-            Text {
-                text: root.file;
-                color: Theme.faint;
-                font-family: root.theme ? Theme.font : Theme.mono;
-                font-size: 10.5px;
                 overflow: elide;
             }
         }
@@ -248,16 +240,14 @@ export component OverlaysPage inherits HorizontalLayout {
             padding: 14px;
             padding-top: 20px;
             spacing: 2px;
-            VerticalLayout {
+            HorizontalLayout {
                 padding-left: 6px;
-                padding-bottom: 10px;
-                spacing: 4px;
+                padding-bottom: 8px;
                 Caption { text: "OVERLAYS"; }
-                Note { text: "Copie Studio : tes fichiers d'origine ne sont jamais modifiés."; }
             }
             LibraryRow {
                 name: "Thème commun";
-                file: "couleurs, polices, textes";
+                file: "";
                 theme: true;
                 active: OV.selected == -1;
                 clicked => { OV.select(-1); }
@@ -308,16 +298,8 @@ export component OverlaysPage inherits HorizontalLayout {
                 spacing: 12px;
                 VerticalLayout {
                     horizontal-stretch: 1;
-                    spacing: 3px;
-                    Caption { text: OV.selected == -1 ? "THÈME" : "OVERLAY"; }
+                    alignment: center;
                     Title { text: OV.title; font-size: 24px; }
-                    Text {
-                        text: OV.subtitle;
-                        color: Theme.faint;
-                        font-family: Theme.mono;
-                        font-size: 11.5px;
-                        overflow: elide;
-                    }
                 }
                 if OV.selected >= 0: VerticalLayout {
                     alignment: center;
@@ -418,7 +400,6 @@ export component OverlaysPage inherits HorizontalLayout {
                     padding: 16px;
                     spacing: 10px;
                     Caption { text: "DANS OBS"; }
-                    Text { text: OV.checks; color: Theme.soft; font-size: 12px; wrap: word-wrap; }
                     HorizontalLayout {
                         spacing: 8px;
                         Rectangle {
@@ -530,7 +511,7 @@ export component OverlaysPage inherits HorizontalLayout {
                         index: i;
                     }
 
-                    if OV.fields.length == 0: Note { text: "Aucun réglage dans ce groupe pour cet overlay."; }
+                    if OV.fields.length == 0: Label { text: "Aucun réglage."; }
                 }
             }
 
@@ -544,8 +525,8 @@ export component OverlaysPage inherits HorizontalLayout {
                     padding-bottom: 18px;
                     spacing: 10px;
                     Caption { text: "GESTION"; }
-                    Label { text: "Nom affiché (Entrée pour valider)"; }
                     LineEdit {
+                        placeholder-text: "Nom affiché";
                         text <=> OV.name-edit;
                         accepted(t) => { OV.rename(t); }
                     }
@@ -558,7 +539,7 @@ export component OverlaysPage inherits HorizontalLayout {
                     if OV.confirm-delete: VerticalLayout {
                         spacing: 8px;
                         Text {
-                            text: "Supprimer « " + OV.title + " » de la copie Studio ? Tes fichiers d'origine ne sont pas touchés.";
+                            text: "Supprimer « " + OV.title + " » ?";
                             color: Theme.danger-text;
                             font-size: 12px;
                             wrap: word-wrap;

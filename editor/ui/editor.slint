@@ -507,21 +507,17 @@ export component MainWindow inherits Window {
                         spacing: 8px;
                         padding-left: 6px;
                         padding-right: 2px;
+                        padding-bottom: 6px;
                         Caption { text: "CE DOSSIER"; }
                         LineEdit {
                             text <=> root.folder-name;
                             accepted(t) => { root.rename-folder(t); }
                         }
-                        Note { text: "Entrée pour valider le nom."; }
                         Pill {
                             text: "Supprimer le dossier";
                             danger: true;
                             clicked => { root.delete-folder(); }
                         }
-                    }
-                    Note {
-                        text: "Un seul niveau de dossiers.";
-                        horizontal-alignment: center;
                     }
                 }
             }
@@ -539,21 +535,7 @@ export component MainWindow inherits Window {
                         width: Deck.deck-w;
                         padding-left: 4px;
                         padding-right: 4px;
-                        VerticalLayout {
-                            alignment: end;
-                            spacing: 4px;
-                            Caption { text: root.is-folder ? "DOSSIER" : "PAGE"; }
-                            Title { text: root.pages[root.current-page].name; font-size: 24px; }
-                        }
-                        Rectangle { horizontal-stretch: 1; }
-                        VerticalLayout {
-                            alignment: end;
-                            width: Deck.key + Deck.pad;
-                            Caption {
-                                text: "ÉCRAN";
-                                horizontal-alignment: center;
-                            }
-                        }
+                        Title { text: root.pages[root.current-page].name; font-size: 24px; }
                     }
                 }
 
@@ -598,13 +580,6 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                Text {
-                    text: root.hint;
-                    color: Theme.faint;
-                    font-size: 12px;
-                    horizontal-alignment: center;
-                    wrap: word-wrap;
-                }
             }
 
             // ── Réglages ──
@@ -630,7 +605,6 @@ export component MainWindow inherits Window {
 
                         if root.selected-side >= 0: VerticalLayout {
                             spacing: 10px;
-                            Caption { text: "ÉCRAN DE DROITE"; }
                             Title {
                                 text: root.selected-side == 0 ? "Case du haut" : root.selected-side == 1 ? "Case du milieu" : "Case du bas";
                             }
@@ -641,39 +615,21 @@ export component MainWindow inherits Window {
                                 current-index <=> root.side-index;
                                 selected => { root.side-chosen(self.current-index); }
                             }
-                            Note {
-                                text: "Affichage seul : cet écran n'est pas un bouton. Le boîtier se met à jour en direct (la musique toutes les 2 s, l'heure chaque minute).";
-                            }
                         }
 
                         if root.selected-pos < 0 && root.selected-side < 0: VerticalLayout {
                             spacing: 10px;
-                            Caption { text: "TOUCHE"; }
-                            Title { text: "Aucune touche choisie"; }
-                            Text {
-                                text: "Clique sur une touche du boîtier pour la configurer.";
-                                color: Theme.soft;
-                                wrap: word-wrap;
-                            }
-                            Note {
-                                text: "Les changements sont enregistrés tout seuls et apparaissent aussitôt sur le SOOMFON.";
-                            }
+                            Title { text: "Choisis une touche"; color: Theme.muted; }
                         }
 
                         if root.selected-pos >= 0 && root.selected-locked: VerticalLayout {
                             spacing: 10px;
-                            Caption { text: "TOUCHE RETOUR"; }
                             Title { text: "Retour"; }
-                            Text {
-                                text: "Dans un dossier, la touche en bas à droite ramène toujours à la page racine. Elle n'est pas modifiable.";
-                                color: Theme.soft;
-                                wrap: word-wrap;
-                            }
+                            Label { text: "Non modifiable"; }
                         }
 
                         if root.selected-pos >= 0 && !root.selected-locked: VerticalLayout {
                             spacing: 10px;
-                            Caption { text: "TOUCHE"; }
                             HorizontalLayout {
                                 spacing: 10px;
                                 Title { text: "Touche " + (root.selected-pos + 1); }
@@ -716,8 +672,8 @@ export component MainWindow inherits Window {
                                             font-weight: 600;
                                             overflow: elide;
                                         }
-                                        Text {
-                                            text: root.selected-empty ? "Plugins rangés par catégorie" : root.action-category;
+                                        if !root.selected-empty: Text {
+                                            text: root.action-category;
                                             color: Theme.faint;
                                             font-size: 11.5px;
                                         }
@@ -806,7 +762,6 @@ export component MainWindow inherits Window {
                                     checked <=> root.text-enter;
                                     toggled => { root.text-enter-toggled(self.checked); }
                                 }
-                                Note { text: "Clique d'abord dans le chat (ou le jeu), puis appuie sur la touche : le texte s'écrit là où est le curseur. Accents et émojis acceptés."; }
                             }
                             if root.param-kind == "counter": VerticalLayout {
                                 spacing: 6px;
@@ -822,10 +777,6 @@ export component MainWindow inherits Window {
                                     current-index <=> root.counter-step-index;
                                     selected => { root.counter-step-chosen(self.current-index); }
                                 }
-                                Note { text: root.counter-hint; }
-                            }
-                            if root.param-kind == "mic": Note {
-                                text: "Coupe ou rétablit le micro par défaut de Windows : Discord, OBS et les jeux l'entendent coupé en même temps. La touche passe au rouge quand il est coupé, même si tu le coupes depuis Windows ou ton casque.";
                             }
                             if root.param-kind == "claudetokens": VerticalLayout {
                                 spacing: 6px;
@@ -835,15 +786,6 @@ export component MainWindow inherits Window {
                                     current-index <=> root.claude-scope-index;
                                     selected => { root.claude-scope-chosen(self.current-index); }
                                 }
-                                Note {
-                                    text: "Tokens utilisés par Claude Code (entrée, sortie et cache), lus dans ses fichiers sur ce PC toutes les 30 s. Rien n'est envoyé sur Internet. Ce n'est pas la limite de ton abonnement : pour elle, prends le plugin « Limites Claude ».";
-                                }
-                            }
-                            if root.param-kind == "claudelimits": Note {
-                                text: "Roue de l'abonnement Claude : l'anneau et le grand chiffre = limite de 5 heures, en dessous = limite de la semaine. Bleu, orange dès 50 %, rouge dès 80 %. Les chiffres viennent de la barre d'état de Claude Code version terminal : ils se mettent à jour quand tu utilises Claude dans un terminal (l'appli de bureau ne les partage pas). Une limite repasse à 0 % à son heure de remise à zéro.";
-                            }
-                            if root.param-kind == "claudestatus": Note {
-                                text: "Montre si Claude Code travaille, t'attend (question, demande d'accord : la touche passe à l'orange) ou a fini (vert). Claude Code prévient le Stream Deck grâce à des « hooks » réglés dans ~/.claude/settings.json.";
                             }
                             if root.param-kind == "bigimage": VerticalLayout {
                                 spacing: 8px;
@@ -862,12 +804,6 @@ export component MainWindow inherits Window {
                                     checked <=> root.big-side;
                                     toggled => { root.big-side-toggled(self.checked); }
                                 }
-                                Note {
-                                    text: "Un appui affiche l'image sur tout le boîtier ; n'importe quel appui suivant remet tout comme avant. L'image remplit le boîtier sans être déformée (les bords qui dépassent sont coupés). GIF : 1 image par seconde, à cause du câble USB du boîtier. Vidéo MP4 : convertis-la d'abord en GIF.";
-                                }
-                            }
-                            if root.param-kind == "system": Note {
-                                text: "Affiche la charge du processeur et de la mémoire, mise à jour chaque seconde (seulement quand la touche est visible). Aucune action à l'appui.";
                             }
                             if root.param-kind == "mediakey": VerticalLayout {
                                 spacing: 6px;
@@ -877,7 +813,6 @@ export component MainWindow inherits Window {
                                     current-index <=> root.mediakey-index;
                                     selected => { root.mediakey-chosen(self.current-index); }
                                 }
-                                Note { text: "Marche avec Spotify et tout lecteur : Windows envoie la touche à la musique en cours."; }
                             }
                             if root.param-kind == "sbaction": VerticalLayout {
                                 spacing: 6px;
@@ -892,7 +827,6 @@ export component MainWindow inherits Window {
                                     text <=> root.sb-text;
                                     edited(t) => { root.sb-typed(t); }
                                 }
-                                Note { text: root.sb-hint; }
                             }
                             if root.param-kind == "hotkey": VerticalLayout {
                                 spacing: 6px;
@@ -903,9 +837,6 @@ export component MainWindow inherits Window {
                                     edited(t) => { root.hotkey-typed(t); }
                                 }
                                 Hint { text: root.hotkey-hint; error: root.hotkey-error; }
-                                Note {
-                                    text: "Noms : ctrl, shift, alt, win, a-z, 0-9, f1-f24, enter, esc, tab, space, haut/bas/gauche/droite, num0-num9… Astuce : F13 à F24 n'existent sur aucun clavier, parfait pour des raccourcis OBS ou Discord sans conflit.";
-                                }
                             }
                             if root.param-kind == "launch": VerticalLayout {
                                 spacing: 6px;
@@ -925,7 +856,6 @@ export component MainWindow inherits Window {
                                     text <=> root.launch-args;
                                     edited(t) => { root.launch-args-typed(t); }
                                 }
-                                Note { text: "Comme un double-clic dans Windows : un site s'ouvre dans ton navigateur, un fichier dans son appli habituelle."; }
                             }
                             if root.param-kind == "sound": VerticalLayout {
                                 spacing: 8px;
@@ -961,7 +891,6 @@ export component MainWindow inherits Window {
                                     }
                                 }
                                 Pill { text: "▶  Écouter"; clicked => { root.sound-test(); } }
-                                Note { text: "Un nouvel appui arrête le son. Il sort sur la sortie audio de Windows : capte-la dans OBS (« Audio du bureau »)."; }
                             }
                             if root.param-kind == "countdown": VerticalLayout {
                                 spacing: 6px;
@@ -971,7 +900,6 @@ export component MainWindow inherits Window {
                                     current-index <=> root.countdown-index;
                                     selected => { root.countdown-chosen(self.current-index); }
                                 }
-                                Note { text: "Un appui lance le décompte (anneau + temps restant sur la touche), un deuxième l'annule. Petit son et « FINI » à la fin. Idéal pour une pause, un giveaway, un défi…"; }
                             }
 
                             if !root.selected-empty: VerticalLayout {
@@ -1058,7 +986,7 @@ export component MainWindow inherits Window {
             padding-left: 18px;
             padding-right: 18px;
             spacing: 10px;
-            Rectangle {
+            if root.status != "": Rectangle {
                 width: 6px;
                 height: 6px;
                 y: (parent.height - self.height) / 2;
@@ -1074,7 +1002,7 @@ export component MainWindow inherits Window {
                 horizontal-stretch: 1;
             }
             if root.official-autostart: Text {
-                text: "Le logiciel officiel SOOMFON démarre aussi avec Windows : le désactiver";
+                text: "Désactiver le démarrage du logiciel officiel SOOMFON";
                 color: off-ta.has-hover ? #ffc2c7 : Theme.danger-text;
                 font-size: 11.5px;
                 vertical-alignment: center;
@@ -1120,7 +1048,6 @@ export component MainWindow inherits Window {
                         alignment: center;
                         spacing: 4px;
                         Title { text: "Choisir une action"; font-size: 22px; }
-                        Text { text: "Touche " + (root.selected-pos + 1) + " · clique un plugin pour l'appliquer"; color: Theme.muted; font-size: 12px; }
                     }
                     Rectangle { horizontal-stretch: 1; }
                     LineEdit {

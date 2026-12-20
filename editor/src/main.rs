@@ -963,7 +963,8 @@ fn main() -> Result<(), slint::PlatformError> {
         refresh_obs_status(&ui, &st);
         match &load_error {
             Some(e) => set_status(&ui, &format!("Config illisible, exemple chargé : {}", short_error(e)), true),
-            None => set_status(&ui, &format!("Config : {}", path.display()), false),
+            // Rien à dire quand tout va bien : la barre du bas reste vide.
+            None => set_status(&ui, "", false),
         }
     }
 

@@ -321,6 +321,7 @@ export component OverlaysPage inherits HorizontalLayout {
                 }
                 if OV.selected >= 0: VerticalLayout {
                     alignment: center;
+                    horizontal-stretch: 0;
                     Toggle {
                         text: OV.enabled ? "Activé" : "Désactivé";
                         checked: OV.enabled;
@@ -535,6 +536,7 @@ export component OverlaysPage inherits HorizontalLayout {
 
             // Gestion : séparée des réglages, toujours visible en bas.
             if OV.selected >= 0: VerticalLayout {
+                vertical-stretch: 0;
                 Divider { }
                 VerticalLayout {
                     padding: 22px;

@@ -201,6 +201,8 @@ export component Toggle inherits Rectangle {
     callback toggled;
 
     height: 24px;
+    // Ne prend que sa place : dans une ligne, il ne pousse pas les autres éléments.
+    horizontal-stretch: 0;
     HorizontalLayout {
         spacing: 10px;
         alignment: start;

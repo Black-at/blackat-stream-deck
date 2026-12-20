@@ -1,102 +1,155 @@
 // Thème Blackat partagé par toutes les pages de l'éditeur (Stream Deck, Overlays).
-// Police : Inter (intégrée à l'exécutable, licence OFL dans resources/fonts).
+//
+// Direction : sombre, mat, minimaliste. Surfaces légèrement nuancées, bordures discrètes,
+// un seul accent (bleu-violet), beaucoup d'espace. Aucune animation permanente : la fenêtre
+// ne se redessine que quand on la touche (CPU ≈ 0 % au repos).
+//
+// Typographie (trois rôles) :
+// - Inter (intégrée à l'exécutable, licence OFL dans resources/fonts) : textes et libellés.
+// - Bahnschrift (fournie avec Windows 10/11, rien à embarquer) : titres et en-têtes.
+// - Cascadia Mono (fournie avec Windows 11) : chiffres, chemins, codes couleur, adresses.
+//   Absente (vieux Windows 10) : Slint retombe sur Inter, rien ne casse.
 
 import "../../resources/fonts/Inter-Regular.ttf";
 import "../../resources/fonts/Inter-SemiBold.ttf";
 import "../../resources/fonts/Inter-Bold.ttf";
 
 export global Theme {
-    out property <brush> background: @linear-gradient(180deg, #0f1c42 0%, #080c1a 55%, #04050a 100%);
+    // Polices
     out property <string> font: "Inter";
-    out property <brush> card: @linear-gradient(180deg, #111a36e8 0%, #0a1026e0 100%);
-    out property <color> card-border: #ffffff12;
-    out property <length> radius: 16px;
-    out property <color> field: #070b18;
-    out property <color> text: #ffffff;
-    out property <color> soft: #dbe4ff;
-    out property <color> muted: #8ea3cc;
-    out property <color> faint: #7487b3;
-    out property <color> accent: #3a74ff;
-    out property <color> accent-hover: #4b86ff;
-    out property <color> accent-pressed: #2556d6;
-    out property <color> glow: #3a74ff99;
-    out property <color> danger: #e5484d;
-    out property <color> ok: #3fb950;
+    out property <string> display: "Bahnschrift";
+    out property <string> mono: "Cascadia Mono";
+
+    // Fond et surfaces (du plus profond au plus haut)
+    out property <color> background: #0a0b0f;
+    out property <color> surface: #111218;
+    out property <color> raised: #171821;
+    out property <color> field: #0d0e13;
+    out property <color> line: #ffffff0f;
+    out property <color> line-strong: #ffffff1c;
+    out property <color> hover: #ffffff0a;
+
+    // Texte
+    out property <color> text: #eeeef3;
+    out property <color> soft: #c2c3ce;
+    out property <color> muted: #8b8d9c;
+    out property <color> faint: #61636f;
+
+    // Accent unique
+    out property <color> accent: #7c72ff;
+    out property <color> accent-hover: #9089ff;
+    out property <color> accent-pressed: #6a5ff2;
+    out property <color> accent-soft: #7c72ff1f;
+    out property <color> accent-line: #7c72ff73;
+    out property <color> accent-text: #b4aeff;
+
+    // États
+    out property <color> danger: #f0616d;
+    out property <color> danger-text: #ff9aa2;
+    out property <color> ok: #3ecf8e;
+
+    // Formes
+    out property <length> radius: 14px;
+    out property <length> radius-small: 9px;
+
+    // Compatibilité avec l'ancien thème (même nom, nouvelles couleurs).
+    out property <brush> card: #111218;
+    out property <color> card-border: #ffffff0f;
+    out property <color> glow: #7c72ff40;
 }
 
-// ── Petits composants ────────────────────────────────────────────────────────
+// ── Textes ──────────────────────────────────────────────────────────────────
 
+/// Petit titre de section en capitales (« ACTION », « APPARENCE »…).
 export component Caption inherits Text {
     color: Theme.faint;
+    font-family: Theme.font;
     font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 1.4px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
 }
 
+/// Libellé d'un champ.
 export component Label inherits Text {
     color: Theme.muted;
     font-size: 12px;
     font-weight: 500;
 }
 
+/// Titre (Bahnschrift).
+export component Title inherits Text {
+    color: Theme.text;
+    font-family: Theme.display;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    overflow: elide;
+}
+
+/// Texte d'explication : petit, gris, sur plusieurs lignes.
+export component Note inherits Text {
+    color: Theme.faint;
+    font-size: 11.5px;
+    wrap: word-wrap;
+}
+
 /// Petite ligne d'aide sous un champ : verte si tout va bien, rouge en cas d'erreur.
 export component Hint inherits Text {
     in property <bool> error;
-    color: error ? #ff8a8e : #7ee2a8;
+    color: error ? Theme.danger-text : #7ee2b0;
     font-size: 11px;
     wrap: word-wrap;
 }
 
+// ── Surfaces ────────────────────────────────────────────────────────────────
+
+/// Panneau mat, sans ombre ni reflet.
 export component Card inherits Rectangle {
-    background: Theme.card;
+    background: Theme.surface;
     border-radius: Theme.radius;
     border-width: 1px;
-    border-color: Theme.card-border;
-    drop-shadow-blur: 28px;
-    drop-shadow-offset-y: 6px;
-    drop-shadow-color: #00000070;
-    // Reflet en haut de la carte : donne du relief sans alourdir.
-    Rectangle {
-        x: Theme.radius;
-        y: 0px;
-        width: parent.width - 2 * Theme.radius;
-        height: 1px;
-        background: @linear-gradient(90deg, #ffffff00 0%, #ffffff26 50%, #ffffff00 100%);
-    }
+    border-color: Theme.line;
 }
 
-/// Bouton « pilule » : primary = bleu lumineux, sinon discret ; danger = rouge.
+/// Trait de séparation horizontal.
+export component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.line;
+}
+
+// ── Boutons ─────────────────────────────────────────────────────────────────
+
+/// Bouton : primary = accent plein, danger = rouge discret, sinon neutre.
+/// (Le nom « Pill » est gardé pour ne rien casser ailleurs.)
 export component Pill inherits Rectangle {
     in property <string> text;
     in property <bool> primary;
     in property <bool> danger;
-    in property <length> pill-height: 38px;
+    in property <length> pill-height: 34px;
     callback clicked;
 
     height: pill-height;
-    border-radius: self.height / 2;
+    border-radius: Theme.radius-small;
     background: primary
-        ? (ta.pressed ? Theme.accent-pressed : ta.has-hover ? @linear-gradient(90deg, #5a92ff 0%, #3a66e0 100%) : @linear-gradient(90deg, #3a74ff 0%, #2a52c9 100%))
+        ? (ta.pressed ? Theme.accent-pressed : ta.has-hover ? Theme.accent-hover : Theme.accent)
         : danger
-            ? (ta.has-hover ? #e5484d33 : #e5484d1a)
-            : (ta.has-hover ? #ffffff1f : #ffffff0f);
+            ? (ta.has-hover ? #f0616d24 : transparent)
+            : (ta.pressed ? #ffffff14 : ta.has-hover ? #ffffff10 : #ffffff08);
     border-width: primary ? 0px : 1px;
-    border-color: danger ? #e5484d55 : #ffffff1a;
-    drop-shadow-blur: primary ? 18px : 0px;
-    drop-shadow-color: Theme.glow;
-    animate background { duration: 120ms; }
+    border-color: danger ? #f0616d4d : Theme.line-strong;
+    animate background { duration: 100ms; }
 
     HorizontalLayout {
-        padding-left: 18px;
-        padding-right: 18px;
+        padding-left: 14px;
+        padding-right: 14px;
         Text {
             text: root.text;
-            color: root.danger ? #ff8a8e : Theme.text;
-            font-size: 13px;
-            font-weight: root.primary ? 700 : 600;
-            letter-spacing: 0.2px;
+            color: root.primary ? #ffffff : root.danger ? Theme.danger-text : Theme.text;
+            font-size: 12.5px;
+            font-weight: 600;
             horizontal-alignment: center;
             vertical-alignment: center;
+            overflow: elide;
         }
     }
 
@@ -106,20 +159,32 @@ export component Pill inherits Rectangle {
     }
 }
 
-/// Bouton rond de la barre de titre (réduire / fermer).
+/// Lien texte (« + Ajouter mes images », « Réinitialiser »…).
+export component LinkText inherits Text {
+    callback clicked;
+    color: lta.has-hover ? Theme.accent-hover : Theme.accent-text;
+    font-size: 12px;
+    font-weight: 500;
+    lta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// Bouton carré de la barre de titre (réduire / fermer).
 export component RoundButton inherits Rectangle {
     in property <string> glyph;
     in property <bool> danger;
     callback clicked;
-    width: 32px;
-    height: 32px;
-    border-radius: 16px;
-    background: ta.has-hover ? (root.danger ? #e5484dcc : #ffffff1f) : transparent;
-    animate background { duration: 120ms; }
+    width: 34px;
+    height: 30px;
+    border-radius: 8px;
+    background: ta.has-hover ? (root.danger ? #e5484d : #ffffff12) : transparent;
+    animate background { duration: 100ms; }
     Text {
         text: root.glyph;
-        color: #c8d4f0;
-        font-size: 18px;
+        color: ta.has-hover && root.danger ? #ffffff : Theme.muted;
+        font-size: 16px;
     }
     ta := TouchArea {
         mouse-cursor: pointer;
@@ -127,22 +192,142 @@ export component RoundButton inherits Rectangle {
     }
 }
 
+// ── Contrôles maison (accent du thème au lieu du bleu Windows) ──────────────
 
+/// Interrupteur (remplace CheckBox et Switch) : un clic sur le texte bascule aussi.
+export component Toggle inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> checked;
+    callback toggled;
+
+    height: 24px;
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: start;
+        Rectangle {
+            width: 34px;
+            height: 20px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 10px;
+            background: root.checked ? Theme.accent : #ffffff14;
+            border-width: root.checked ? 0px : 1px;
+            border-color: Theme.line-strong;
+            animate background { duration: 120ms; }
+            Rectangle {
+                width: 14px;
+                height: 14px;
+                y: 3px;
+                x: root.checked ? parent.width - self.width - 3px : 3px;
+                border-radius: 7px;
+                background: root.checked ? #ffffff : #b7b8c4;
+                animate x { duration: 120ms; easing: ease-out; }
+            }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: Theme.soft;
+            font-size: 12.5px;
+            vertical-alignment: center;
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled();
+        }
+    }
+}
+
+/// Curseur (remplace Slider) : `released` est appelé quand on lâche la souris.
+export component Range inherits Rectangle {
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <float> step: 1;
+    in-out property <float> value;
+    callback released(float);
+
+    property <float> ratio: Math.max(0, Math.min(1, (root.value - root.minimum) / Math.max(0.0001, root.maximum - root.minimum)));
+    property <length> knob: 14px;
+
+    height: 22px;
+    min-width: 60px;
+
+    function set-from(x: length) {
+        let r = Math.max(0, Math.min(1, (x - root.knob / 2) / Math.max(1px, root.width - root.knob)));
+        let v = root.minimum + r * (root.maximum - root.minimum);
+        root.value = root.step > 0 ? Math.round(v / root.step) * root.step : v;
+    }
+
+    // Piste
+    Rectangle {
+        x: root.knob / 2;
+        y: (parent.height - self.height) / 2;
+        width: parent.width - root.knob;
+        height: 4px;
+        border-radius: 2px;
+        background: #ffffff14;
+    }
+    // Partie remplie
+    Rectangle {
+        x: root.knob / 2;
+        y: (parent.height - self.height) / 2;
+        width: (parent.width - root.knob) * root.ratio;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.accent;
+    }
+    // Poignée
+    Rectangle {
+        x: (parent.width - root.knob) * root.ratio;
+        y: (parent.height - self.height) / 2;
+        width: root.knob;
+        height: root.knob;
+        border-radius: root.knob / 2;
+        background: ta.pressed || ta.has-hover ? #ffffff : #e4e4ec;
+        border-width: 3px;
+        border-color: Theme.accent;
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                root.set-from(self.mouse-x);
+            } else if (e.kind == PointerEventKind.up) {
+                root.released(root.value);
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.set-from(self.mouse-x);
+            }
+        }
+    }
+}
+
+/// Pastille de couleur.
 export component Swatch inherits Rectangle {
     in property <color> c;
     in property <bool> active;
     callback clicked;
-    width: 22px;
-    height: 22px;
-    border-radius: 11px;
-    background: c;
-    border-width: active ? 2px : 1px;
-    border-color: active ? #ffffff : #ffffff30;
-    drop-shadow-blur: active ? 10px : 0px;
-    drop-shadow-color: c;
+    width: 24px;
+    height: 24px;
+    border-radius: 12px;
+    background: transparent;
+    border-width: active ? 2px : 0px;
+    border-color: Theme.text;
+    Rectangle {
+        x: 4px;
+        y: 4px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: root.c;
+        border-width: 1px;
+        border-color: #ffffff24;
+    }
     TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
 }
-

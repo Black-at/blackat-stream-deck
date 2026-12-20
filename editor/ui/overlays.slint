@@ -1,8 +1,8 @@
-// Onglet Overlays : bibliothèque (gauche), aperçu OBS (centre), réglages sans code (droite).
+// Onglet Overlays : bibliothèque (gauche), aperçu OBS (centre), réglages et gestion (droite).
 // Tout l'état vient du code Rust via le global `OV`.
 
-import { ComboBox, LineEdit, Slider, ScrollView, Switch } from "std-widgets.slint";
-import { Theme, Caption, Label, Card, Pill } from "theme.slint";
+import { ComboBox, LineEdit, ScrollView } from "std-widgets.slint";
+import { Theme, Caption, Label, Title, Note, Card, Divider, Pill, LinkText, Toggle, Range } from "theme.slint";
 
 export struct OverlayRow {
     name: string,
@@ -86,6 +86,7 @@ export global OV {
     callback obs-event();
 }
 
+/// Ligne de la bibliothèque (même style que les pages de l'onglet Stream Deck).
 component LibraryRow inherits Rectangle {
     in property <string> name;
     in property <string> file;
@@ -94,35 +95,46 @@ component LibraryRow inherits Rectangle {
     in property <bool> theme;
     callback clicked;
 
-    height: 46px;
-    border-radius: 14px;
-    background: active ? @linear-gradient(90deg, #3a74ff 0%, #2a52c9 100%) : (ta.has-hover ? #ffffff12 : transparent);
-    drop-shadow-blur: active ? 16px : 0px;
-    drop-shadow-color: Theme.glow;
+    height: 44px;
+    border-radius: Theme.radius-small;
+    background: active ? Theme.accent-soft : (ta.has-hover ? Theme.hover : transparent);
+    animate background { duration: 100ms; }
+
+    if root.active: Rectangle {
+        x: 0px;
+        y: 11px;
+        width: 3px;
+        height: parent.height - 22px;
+        border-radius: 1.5px;
+        background: Theme.accent;
+    }
 
     HorizontalLayout {
         padding-left: 14px;
-        padding-right: 12px;
+        padding-right: 10px;
         spacing: 10px;
         Rectangle {
-            width: 8px;
-            height: 8px;
+            width: 7px;
+            height: 7px;
             y: (parent.height - self.height) / 2;
-            border-radius: 4px;
-            background: root.theme ? #ffffff : root.enabled ? Theme.ok : #6f82aa;
+            border-radius: 3.5px;
+            background: root.theme ? Theme.accent-text : root.enabled ? Theme.ok : #4a4c58;
         }
         VerticalLayout {
             alignment: center;
+            spacing: 1px;
             Text {
                 text: root.name;
-                color: root.active ? #ffffff : Theme.soft;
-                font-weight: root.active ? 700 : 500;
+                color: root.active ? Theme.text : Theme.soft;
+                font-size: 13px;
+                font-weight: root.active ? 600 : 500;
                 overflow: elide;
             }
             Text {
                 text: root.file;
-                color: root.active ? #dbe4ffcc : Theme.faint;
-                font-size: 11px;
+                color: Theme.faint;
+                font-family: root.theme ? Theme.font : Theme.mono;
+                font-size: 10.5px;
                 overflow: elide;
             }
         }
@@ -134,13 +146,13 @@ component LibraryRow inherits Rectangle {
 }
 
 component SmallPill inherits Pill {
-    pill-height: 32px;
+    pill-height: 30px;
 }
 
 component FieldEditor inherits VerticalLayout {
     in property <FieldRow> field;
     in property <int> index;
-    spacing: 6px;
+    spacing: 7px;
 
     HorizontalLayout {
         spacing: 8px;
@@ -148,31 +160,29 @@ component FieldEditor inherits VerticalLayout {
             text: root.field.label;
             color: Theme.soft;
             font-size: 12px;
+            font-weight: 500;
             horizontal-stretch: 1;
             overflow: elide;
             vertical-alignment: center;
         }
-        if root.field.modified: Text {
+        if root.field.modified: LinkText {
             text: "Réinitialiser";
-            color: reset-ta.has-hover ? Theme.accent-hover : #7fa6ff;
             font-size: 11px;
             vertical-alignment: center;
-            reset-ta := TouchArea {
-                mouse-cursor: pointer;
-                clicked => { OV.field-reset(root.index); }
-            }
+            clicked => { OV.field-reset(root.index); }
         }
     }
 
     if root.field.kind == "color": HorizontalLayout {
         spacing: 8px;
         Rectangle {
-            width: 34px;
-            height: 34px;
-            border-radius: 10px;
+            width: 32px;
+            height: 32px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 9px;
             background: root.field.swatch;
             border-width: 1px;
-            border-color: #ffffff30;
+            border-color: #ffffff26;
         }
         LineEdit {
             text: root.field.value;
@@ -185,9 +195,10 @@ component FieldEditor inherits VerticalLayout {
     }
 
     if root.field.kind == "slider": HorizontalLayout {
-        spacing: 10px;
-        slider := Slider {
+        spacing: 12px;
+        slider := Range {
             horizontal-stretch: 1;
+            y: (parent.height - self.height) / 2;
             minimum: root.field.min;
             maximum: root.field.max;
             step: root.field.step;
@@ -198,7 +209,8 @@ component FieldEditor inherits VerticalLayout {
             width: 64px;
             text: Math.round(slider.value) + " " + root.field.unit;
             color: Theme.soft;
-            font-size: 12px;
+            font-family: Theme.mono;
+            font-size: 11.5px;
             horizontal-alignment: right;
             vertical-alignment: center;
         }
@@ -215,39 +227,42 @@ component FieldEditor inherits VerticalLayout {
         selected => { OV.field-option(root.index, self.current-index); }
     }
 
-    if root.field.kind == "toggle": HorizontalLayout {
-        alignment: start;
-        Switch {
-            text: root.field.value == "true" ? "Oui" : "Non";
-            checked: root.field.value == "true";
-            toggled => { OV.field-toggle(root.index, self.checked); }
-        }
+    if root.field.kind == "toggle": Toggle {
+        text: root.field.value == "true" ? "Oui" : "Non";
+        checked: root.field.value == "true";
+        toggled => { OV.field-toggle(root.index, self.checked); }
     }
 }
 
 export component OverlaysPage inherits HorizontalLayout {
-    padding-left: 16px;
-    padding-right: 16px;
-    padding-bottom: 8px;
-    spacing: 16px;
 
-    // ── Bibliothèque ──
-    Card {
-        width: 250px;
+    // ── Bibliothèque (colonne fine) ──
+    Rectangle {
+        width: 222px;
+        Rectangle {
+            x: parent.width - 1px;
+            width: 1px;
+            background: Theme.line;
+        }
         VerticalLayout {
-            padding: 16px;
-            spacing: 6px;
-            Caption { text: "OVERLAYS"; }
-            Label { text: "Copie Studio — tes fichiers d'origine ne sont pas modifiés"; font-size: 11px; wrap: word-wrap; }
-            Rectangle { height: 6px; }
+            padding: 14px;
+            padding-top: 20px;
+            spacing: 2px;
+            VerticalLayout {
+                padding-left: 6px;
+                padding-bottom: 10px;
+                spacing: 4px;
+                Caption { text: "OVERLAYS"; }
+                Note { text: "Copie Studio : tes fichiers d'origine ne sont jamais modifiés."; }
+            }
             LibraryRow {
                 name: "Thème commun";
-                file: "couleurs, polices, textes partagés";
+                file: "couleurs, polices, textes";
                 theme: true;
                 active: OV.selected == -1;
                 clicked => { OV.select(-1); }
             }
-            Rectangle { height: 1px; background: #ffffff14; }
+            Rectangle { height: 8px; }
             for item[i] in OV.items: LibraryRow {
                 name: item.name;
                 file: item.file;
@@ -267,32 +282,46 @@ export component OverlaysPage inherits HorizontalLayout {
     // ── Aperçu ──
     VerticalLayout {
         horizontal-stretch: 1;
-        spacing: 12px;
+        padding: 22px;
+        padding-top: 20px;
+        spacing: 14px;
 
-        if !OV.studio-ok: Card {
-            VerticalLayout {
-                padding: 24px;
-                spacing: 10px;
-                alignment: center;
-                Text { text: "Dossier Studio introuvable"; color: Theme.text; font-size: 18px; font-weight: 700; }
-                Label { text: OV.studio-dir; wrap: word-wrap; }
+        if !OV.studio-ok: VerticalLayout {
+            alignment: center;
+            spacing: 8px;
+            Title { text: "Dossier Studio introuvable"; horizontal-alignment: center; }
+            Text {
+                text: OV.studio-dir;
+                color: Theme.faint;
+                font-family: Theme.mono;
+                font-size: 11.5px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
             }
         }
 
         if OV.studio-ok: VerticalLayout {
-            spacing: 12px;
+            spacing: 14px;
 
+            // En-tête : nom de l'overlay, fichier, interrupteur Activé.
             HorizontalLayout {
                 spacing: 12px;
                 VerticalLayout {
                     horizontal-stretch: 1;
-                    Text { text: OV.title; color: Theme.text; font-size: 20px; font-weight: 700; overflow: elide; }
-                    Text { text: OV.subtitle; color: Theme.muted; font-size: 12px; overflow: elide; }
+                    spacing: 3px;
+                    Caption { text: OV.selected == -1 ? "THÈME" : "OVERLAY"; }
+                    Title { text: OV.title; font-size: 24px; }
+                    Text {
+                        text: OV.subtitle;
+                        color: Theme.faint;
+                        font-family: Theme.mono;
+                        font-size: 11.5px;
+                        overflow: elide;
+                    }
                 }
-                if OV.selected >= 0: HorizontalLayout {
-                    spacing: 8px;
-                    alignment: end;
-                    Switch {
+                if OV.selected >= 0: VerticalLayout {
+                    alignment: center;
+                    Toggle {
                         text: OV.enabled ? "Activé" : "Désactivé";
                         checked: OV.enabled;
                         toggled => { OV.toggle-enabled(self.checked); }
@@ -304,12 +333,10 @@ export component OverlaysPage inherits HorizontalLayout {
             Rectangle {
                 vertical-stretch: 1;
                 min-height: 200px;
-                border-radius: 16px;
-                background: #05070d;
+                border-radius: Theme.radius;
+                background: #07080b;
                 border-width: 1px;
-                border-color: #3a74ff40;
-                drop-shadow-blur: 30px;
-                drop-shadow-color: #3a74ff33;
+                border-color: Theme.line;
                 clip: true;
 
                 if OV.has-preview: Image {
@@ -318,11 +345,46 @@ export component OverlaysPage inherits HorizontalLayout {
                     source: OV.preview;
                     image-fit: contain;
                 }
-                if !OV.has-preview || OV.preview-busy: Rectangle {
-                    background: OV.has-preview ? #05070daa : transparent;
+                // Pas d'aperçu (OBS fermé, rendu en cours…) : message sobre au centre.
+                if !OV.has-preview: VerticalLayout {
+                    alignment: center;
+                    spacing: 14px;
+                    HorizontalLayout {
+                        alignment: center;
+                        // Petit écran dessiné en traits fins.
+                        Rectangle {
+                            width: 46px;
+                            height: 38px;
+                            Rectangle {
+                                width: 46px;
+                                height: 30px;
+                                y: 0px;
+                                border-radius: 6px;
+                                border-width: 1.5px;
+                                border-color: Theme.faint;
+                            }
+                            Rectangle {
+                                x: 15px;
+                                y: 34px;
+                                width: 16px;
+                                height: 1.5px;
+                                background: Theme.faint;
+                            }
+                        }
+                    }
                     Text {
                         text: OV.preview-status;
                         color: Theme.muted;
+                        font-size: 12.5px;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+                if OV.has-preview && OV.preview-busy: Rectangle {
+                    background: #07080bb3;
+                    Text {
+                        text: OV.preview-status;
+                        color: Theme.soft;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                         wrap: word-wrap;
@@ -346,25 +408,37 @@ export component OverlaysPage inherits HorizontalLayout {
                     LineEdit { width: 70px; text <=> OV.custom-h; accepted => { OV.custom-size(OV.custom-w, OV.custom-h); } }
                 }
                 Rectangle { horizontal-stretch: 1; }
-                SmallPill { text: "Actualiser l'aperçu"; primary: true; clicked => { OV.refresh-preview(); } }
+                Pill { text: "Actualiser l'aperçu"; primary: true; clicked => { OV.refresh-preview(); } }
             }
 
             // OBS
             Card {
                 VerticalLayout {
-                    padding: 14px;
-                    spacing: 8px;
+                    padding: 16px;
+                    spacing: 10px;
                     Caption { text: "DANS OBS"; }
                     Text { text: OV.checks; color: Theme.soft; font-size: 12px; wrap: word-wrap; }
                     HorizontalLayout {
                         spacing: 8px;
-                        Text {
-                            text: OV.url;
-                            color: Theme.faint;
-                            font-size: 11px;
-                            overflow: elide;
+                        Rectangle {
                             horizontal-stretch: 1;
-                            vertical-alignment: center;
+                            height: 30px;
+                            border-radius: 8px;
+                            background: Theme.field;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                Text {
+                                    text: OV.url;
+                                    color: Theme.muted;
+                                    font-family: Theme.mono;
+                                    font-size: 11px;
+                                    overflow: elide;
+                                    vertical-alignment: center;
+                                }
+                            }
                         }
                         SmallPill { text: "Copier l'URL"; clicked => { OV.copy-url(); } }
                     }
@@ -373,7 +447,8 @@ export component OverlaysPage inherits HorizontalLayout {
                         SmallPill { text: "Rafraîchir dans OBS"; clicked => { OV.refresh-obs(); } }
                         SmallPill { text: "Taille → source OBS"; clicked => { OV.apply-size(); } }
                         Rectangle { horizontal-stretch: 1; }
-                        Switch {
+                        Toggle {
+                            y: (parent.height - self.height) / 2;
                             text: "Rafraîchir à chaque réglage";
                             checked <=> OV.auto-refresh;
                         }
@@ -387,73 +462,102 @@ export component OverlaysPage inherits HorizontalLayout {
         }
     }
 
-    // ── Réglages ──
-    Card {
+    // ── Réglages (en haut, défilent) + gestion (en bas, fixe) ──
+    Rectangle {
         width: 360px;
-        sv := ScrollView {
-            width: parent.width;
-            height: parent.height;
-            content-width: sv.visible-width;
-            content-height: max(sv.visible-height, panel.preferred-height);
-            panel := VerticalLayout {
-                width: sv.visible-width;
-                padding: 18px;
-                spacing: 12px;
-                alignment: start;
+        background: Theme.surface;
+        Rectangle {
+            x: 0px;
+            width: 1px;
+            background: Theme.line;
+        }
+        VerticalLayout {
+            sv := ScrollView {
+                vertical-stretch: 1;
+                content-width: sv.visible-width;
+                content-height: max(sv.visible-height, panel.preferred-height);
+                panel := VerticalLayout {
+                    width: sv.visible-width;
+                    padding: 22px;
+                    padding-top: 20px;
+                    spacing: 14px;
+                    alignment: start;
 
-                Caption { text: OV.selected == -1 ? "THÈME COMMUN" : "RÉGLAGES"; }
-
-                // Groupes
-                HorizontalLayout {
-                    spacing: 4px;
-                    for g[i] in OV.groups: Rectangle {
-                        height: 28px;
-                        horizontal-stretch: 1;
-                        border-radius: 14px;
-                        background: OV.group == i ? Theme.accent : (gta.has-hover ? #ffffff14 : #ffffff08);
-                        Text {
-                            text: g;
-                            color: OV.group == i ? #ffffff : Theme.muted;
-                            font-size: 10px;
-                            font-weight: 600;
-                        }
-                        gta := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { OV.group-chosen(i); }
+                    HorizontalLayout {
+                        Caption { text: OV.selected == -1 ? "THÈME COMMUN" : "RÉGLAGES VISUELS"; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; }
+                        LinkText {
+                            text: "Tout réinitialiser";
+                            font-size: 11px;
+                            vertical-alignment: center;
+                            clicked => { OV.reset-all(); }
                         }
                     }
+
+                    // Groupes : piste segmentée.
+                    Rectangle {
+                        height: 32px;
+                        border-radius: Theme.radius-small;
+                        background: Theme.field;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        HorizontalLayout {
+                            padding: 3px;
+                            spacing: 2px;
+                            for g[i] in OV.groups: Rectangle {
+                                horizontal-stretch: 1;
+                                border-radius: 7px;
+                                background: OV.group == i ? Theme.raised : (gta.has-hover ? Theme.hover : transparent);
+                                border-width: OV.group == i ? 1px : 0px;
+                                border-color: Theme.line-strong;
+                                Text {
+                                    text: g;
+                                    color: OV.group == i ? Theme.text : Theme.muted;
+                                    font-size: 10.5px;
+                                    font-weight: OV.group == i ? 600 : 500;
+                                }
+                                gta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { OV.group-chosen(i); }
+                                }
+                            }
+                        }
+                    }
+
+                    for field[i] in OV.fields: FieldEditor {
+                        field: field;
+                        index: i;
+                    }
+
+                    if OV.fields.length == 0: Note { text: "Aucun réglage dans ce groupe pour cet overlay."; }
                 }
+            }
 
-                for field[i] in OV.fields: FieldEditor {
-                    field: field;
-                    index: i;
-                }
-
-                if OV.fields.length == 0: Label { text: "Aucun réglage dans ce groupe pour cet overlay."; wrap: word-wrap; }
-
-                Rectangle { height: 6px; }
-                Pill { text: "Tout réinitialiser"; danger: true; clicked => { OV.reset-all(); } }
-
-                if OV.selected >= 0: VerticalLayout {
-                    spacing: 8px;
-                    Rectangle { height: 8px; }
-                    Caption { text: "BIBLIOTHÈQUE"; }
+            // Gestion : séparée des réglages, toujours visible en bas.
+            if OV.selected >= 0: VerticalLayout {
+                Divider { }
+                VerticalLayout {
+                    padding: 22px;
+                    padding-top: 16px;
+                    padding-bottom: 18px;
+                    spacing: 10px;
+                    Caption { text: "GESTION"; }
                     Label { text: "Nom affiché (Entrée pour valider)"; }
                     LineEdit {
                         text <=> OV.name-edit;
                         accepted(t) => { OV.rename(t); }
                     }
-                    HorizontalLayout {
+                    if !OV.confirm-delete: HorizontalLayout {
                         spacing: 6px;
                         SmallPill { text: "Dupliquer"; horizontal-stretch: 1; clicked => { OV.duplicate(); } }
                         SmallPill { text: "Exporter"; horizontal-stretch: 1; clicked => { OV.export(); } }
+                        SmallPill { text: "Supprimer"; danger: true; horizontal-stretch: 1; clicked => { OV.delete-ask(); } }
                     }
-                    if !OV.confirm-delete: Pill { text: "Supprimer cet overlay"; danger: true; clicked => { OV.delete-ask(); } }
                     if OV.confirm-delete: VerticalLayout {
-                        spacing: 6px;
+                        spacing: 8px;
                         Text {
-                            text: "Supprimer « " + OV.title + " » de la copie Studio ? (tes fichiers d'origine ne sont pas touchés)";
-                            color: #ff8a8e;
+                            text: "Supprimer « " + OV.title + " » de la copie Studio ? Tes fichiers d'origine ne sont pas touchés.";
+                            color: Theme.danger-text;
                             font-size: 12px;
                             wrap: word-wrap;
                         }
